@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>白板家教：國中理化</title>
+<meta name="description" content="國中理化互動教學，二上六章：基本測量、物質的世界、波動與聲音、光、溫度與熱、探索物質組成。部分課先用生活怪事開場，先猜再動手找答案。每一課都有可以拉動的實驗，例如密度、濃度、波長、回聲、面鏡與透鏡成像、比熱、週期表和原子結構，再由貓教練一步一步提問，分基礎和進階。答錯會退回前一步補練，有關鍵字搜尋、考前複習、錯題紀錄和學習進度百分比，可以選素面版或活潑版。">
+<link rel="icon" href="icon/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#1b2322);--ink:light-dark(#2c3a39,#dfe5e1);--dim:light-dark(#64716f,#9aa8a4);--line:light-dark(#d9dcd6,#36423f);--soft:light-dark(#f1f1ec,#232d2b);--act:light-dark(#4a6663,#3d5552);--onact:light-dark(#fff,#edf2ef);--edge:light-dark(#8a9d99,#6f8783);--bad:light-dark(#a8594d,#c08a80);--ok:light-dark(#5b8570,#7ba38e);--head:light-dark(#3f5f73,#22323c);
+--a:light-dark(#b3695d,#b98379);--b:light-dark(#6a8aa6,#7f9cb5);--c:light-dark(#c2a45c,#bfa56a);--hit:light-dark(#f0e8d0,#3f3d30);--board:light-dark(#fff,#202a28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,p,ul{margin:0}h2{font-size:19px;font-weight:900;line-height:1.4}ul{padding-left:1.3em}small{color:var(--dim);font-size:15px;display:block}
+button,input{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--edge);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--head);color:#fff;padding:14px max(16px,calc(50vw - 570px)) 18px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+header h1{font-size:15px;font-weight:700;color:#d8dccf}#left{font-weight:700;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+#prob{font-size:clamp(20px,2.6vw,27px);font-weight:700;line-height:1.4}
+#prob.long{font-size:clamp(18px,2vw,21px);line-height:1.55;max-width:44em}
+#back,#mode,#look{border:1.5px solid #ffffff80;background:none;color:#fff;border-radius:10px;min-height:44px;padding:6px 16px;font-size:15px;flex:none}
+main{max-width:1172px;margin:auto;padding:20px 16px 48px}
+.go,.line{border:0;background:var(--act);color:var(--onact);font-weight:700;border-radius:10px;min-height:48px;padding:10px 20px}
+.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.two{display:flex;flex-wrap:wrap;gap:10px}
+/* 首頁 */
+#books,#chaps,#tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#tabs{margin-bottom:16px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+article{border:1.5px solid var(--line);background:var(--board);border-radius:12px;padding:16px;display:grid;gap:6px;align-content:start}
+article p{color:var(--dim);margin-bottom:6px}article .go,article .line{flex:1}
+.th svg{height:170px;width:100%;display:block;margin-bottom:6px}
+#more{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:16px}
+#more>div{background:var(--soft);border-radius:12px;padding:18px;display:grid;gap:10px;align-content:space-between;justify-items:start}
+#sync{margin-top:16px}
+.mk{font-size:14px;font-weight:700;color:var(--ok);margin-left:8px;white-space:nowrap}.chip[aria-pressed=true] .mk{color:inherit}
+/* 學習進度 */
+#prog{display:grid;gap:24px}#prog dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;border-block:1.5px solid var(--line);padding:14px 0}#prog dt{color:var(--dim);font-size:15px}#prog dd{margin:0;font-size:22px;font-weight:900}
+#prog .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}#prog h2{margin-bottom:6px}
+#prog details{border-bottom:1px solid var(--line)}#prog summary{display:grid;grid-template-columns:9em minmax(0,1fr) 3.4em;gap:12px;align-items:center;min-height:48px;cursor:pointer}#prog summary>:last-child,#prog .row>:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#prog .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 4.4em;gap:2px 12px;align-items:center;padding:8px 0 8px 1.2em;font-size:16px}#prog .row small{grid-column:1/-1;font-size:14px;text-align:left!important}#prog .row>:nth-child(3){text-align:right}.total{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:4px 0}.total .meter{height:14px;border-radius:7px}#prog .row:last-child{padding-bottom:12px}#prog .ok{color:var(--ok);font-weight:700}
+.meter{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--ok)}
+@media(max-width:480px){#prog dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ti{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+/* 上課 */
+#steps{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:14px;font-size:15px;color:var(--dim)}#steps:empty{display:none}
+#steps span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;box-shadow:inset 0 0 0 2px var(--dim)}
+#steps .d::before{background:var(--ok);box-shadow:none}#steps .n{color:var(--ink);font-weight:700}#steps .n::before{background:var(--c);box-shadow:inset 0 0 0 2px var(--ink)}
+#grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+#board{background:var(--board);border:8px solid light-dark(#d3d8d3,#35423f);border-radius:12px;padding:16px;position:sticky;top:12px}
+#cap{font-weight:700;min-height:1.65em}#eq{font-size:clamp(20px,2.6vw,27px);font-weight:900;margin-top:10px;min-height:1.6em;line-height:1.5;overflow-wrap:anywhere}
+#pic .pic{margin:8px 0}#pic.none{height:clamp(40px,16vh,150px)}
+.th text{fill:var(--ink);font-weight:700}
+.drag{display:flex;gap:10px;align-items:center}.drag input{flex:1;height:44px;margin:0;accent-color:var(--a)}.drag button{width:48px;min-height:44px;padding:0;border-radius:10px;border:1.5px solid var(--line);background:none;font-weight:700;flex:none}
+/* 互動實驗 */
+.pic svg{display:block;width:100%;max-height:min(50vh,400px)}.pic text{fill:var(--ink);font-weight:700}
+.ctls{display:grid;gap:12px}.ctl>b{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:2px}.ctl output{color:var(--a);font-variant-numeric:tabular-nums}.pick{display:flex;flex-wrap:wrap;gap:8px}.pick .chip{padding:6px 12px}
+#pic .ctls{margin-top:6px;border-top:1px solid var(--line);padding-top:12px}#pic .say{margin-top:12px;animation:none;font-size:16px}
+.lg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}.lpic{background:var(--board);border:8px solid light-dark(#d3d8d3,#35423f);border-radius:12px;padding:12px;position:sticky;top:12px}.lpic .pic svg{max-height:min(68vh,520px)}
+.side{display:grid;gap:14px}.side .say{animation:none}.todo{list-style:none;padding:0;display:grid;gap:8px}.todo li{display:grid;grid-template-columns:26px 1fr;gap:10px}.todo li::before{content:"";width:24px;height:24px;margin-top:2px;border-radius:7px;box-shadow:inset 0 0 0 2px var(--edge);display:grid;place-items:center;font-weight:900;font-size:15px}.todo .d::before{content:"✓";background:var(--ok);box-shadow:none;color:light-dark(#fff,#16201d)}
+#coach{display:grid;gap:12px}.top{display:flex;gap:12px;align-items:center}.top svg{width:70px;flex:none}
+#log{display:grid;gap:10px}
+.say,.me{border-radius:14px;padding:10px 14px;white-space:pre-line;animation:in .25s both}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.say{background:var(--soft);border-top-left-radius:3px}.say.no{box-shadow:inset 0 0 0 1.5px var(--bad)}.say.ok{box-shadow:inset 0 0 0 1.5px var(--ok)}
+.me{justify-self:end;background:var(--act);color:var(--onact);border-top-right-radius:3px;font-weight:500}
+#ask{display:grid;gap:8px}.opt{text-align:start;border:1.5px solid var(--line);background:none;border-radius:10px;min-height:48px;padding:9px 14px}.opt:hover{border-color:var(--act)}
+form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700}
+.fld{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}form input{width:4.6em;min-height:48px;border:1.5px solid var(--edge);border-radius:10px;background:var(--bg);padding:6px 12px;font-size:20px;font-weight:700}
+.tip{flex-basis:100%;font-size:15px;font-weight:400;color:var(--dim)}.tip:empty{display:none}
+#help{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px}#help button{border:1.5px solid var(--line);background:none;border-radius:10px;min-height:44px;padding:6px 14px;font-size:15px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.25;font-size:.9em;padding:0 3px}.fr i{font-style:normal;border-top:1.5px solid}
+.fr>span{padding:0 3px}
+/* 懸念開場：圖是固定的亮色，字加白邊 */
+#hook .lpic,.hkey .pic{padding:0;overflow:hidden}#hook .pic text,.hkey .pic text{fill:#22304a;paint-order:stroke;stroke:#ffffffd0;stroke-width:4px;stroke-linejoin:round}.why{font-weight:700}
+article .tease{border-color:var(--act);font-weight:700;margin-bottom:4px}.hkey{background:var(--soft);border-radius:12px;padding:16px 18px;display:grid;gap:8px}.hkey .pic{border-radius:8px;max-width:360px}
+/* 複習 */
+#review{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:900;padding:0;margin-bottom:8px}fieldset div{display:flex;flex-wrap:wrap;gap:8px}fieldset div+div{margin-top:10px}#f-les{display:block}
+.chip{border:1.5px solid var(--line);background:none;border-radius:10px;min-height:44px;padding:6px 14px}.chip[aria-pressed=true]{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:700}
+#plan{background:var(--soft);border-radius:12px;padding:18px;display:grid;gap:12px}#p-sum{font-size:21px}
+#p-list{list-style:none;padding:0;display:grid;gap:8px;font-size:15px}#p-list li{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 3em;gap:10px;align-items:center}#p-list b{text-align:right}.bar i{display:block;height:12px;background:var(--b);border-radius:3px}
+#p-note:empty{display:none}
+/* 錯題與結果 */
+#book{display:grid;gap:28px}.bh{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:10px}.bh .go{flex:none}.rec{padding:10px 0;border-bottom:1px solid var(--line)}
+#end{display:grid;gap:14px;max-width:640px;margin:0 auto 0 0}.big{font-size:clamp(26px,4vw,36px);font-weight:900;line-height:1.25}
+@media(min-width:900px){#cards{grid-template-columns:repeat(6,minmax(0,1fr))}#cards article{grid-column:span 2}#cards article:nth-child(n+4),#cards:has(>:nth-child(2):last-child) article{grid-column:span 3}}
+@media(max-width:760px){#grid,#review{grid-template-columns:minmax(0,1fr);gap:18px}main{padding-top:14px}#board{position:static;padding:10px;border-width:5px}.lg{grid-template-columns:minmax(0,1fr);gap:16px}.lpic{padding:6px;border-width:5px;top:0;z-index:3}.lpic .pic svg{max-height:38vh}#eq{margin-top:4px}#pic.none{height:0}}
+@media(max-width:480px){.hd{flex-wrap:wrap;gap:4px 10px}.hd h1{flex:1 0 100%}#left{margin:0 auto 0 0;text-align:left}#look{margin-left:auto}#mode{margin-left:auto}#look:not([hidden])+#mode{margin-left:0}}
+/* 手機：題目鎖定。往下滑時題目留在最上面；打字時移到答案框上方；有圖的題目可以按「看圖」 */
+.pk{display:none;border:1.5px solid #ffffff80;background:none;color:#fff;border-radius:10px;min-height:44px;padding:6px 12px;font-size:15px;flex:none}.qcopy{display:none}
+@media (max-width:760px),(max-height:500px) and (pointer:coarse){
+.lock header{position:sticky;top:calc(-1*var(--hd,0px));z-index:5;padding-bottom:12px}.lock.typing header{position:static}
+.lock #qrow{display:flex;gap:10px;align-items:center;padding-top:10px}.lock #prob{flex:1}.lock #prob.long{font-size:17px;line-height:1.5}.lock.haspic .pk{display:block}
+.lock #board{position:static}.lock #ask{scroll-margin:130px 0 12px}.lock #ask input{scroll-margin:130px 0 80px}
+.typing .qcopy{display:flex;gap:10px;align-items:center;background:var(--head);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;line-height:1.5}.qcopy>span{flex:1}
+.lock.peek #board{position:fixed;left:16px;right:16px;top:var(--pt);max-height:calc(100dvh - var(--pt) - 12px);overflow:auto;z-index:4;box-shadow:0 8px 30px #0005}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* 活潑版：版面和素面版一樣，只換配色，多了貓的表情、招呼和過關卡片 */
+body.fun{--bg:light-dark(#f8f8fa,#1b2030);--ink:light-dark(#2b3042,#e4e6ee);--dim:light-dark(#626a80,#a0a8bd);--line:light-dark(#d6dae5,#38415a);--soft:light-dark(#eceff6,#262d41);--act:light-dark(#a9543c,#a85a43);--onact:#fff;--edge:light-dark(#8a93aa,#7c87a5);--bad:light-dark(#9a6a1f,#d0a35c);--ok:light-dark(#3f7d72,#78b0a3);--head:light-dark(#3a4766,#28324c);--hit:light-dark(#f6e8cb,#40392c);--board:light-dark(#fff,#212839)}
+.fun #board,.fun .lpic{border-color:light-dark(#ccd2e0,#343e58)}
+#hi{display:flex;gap:12px;align-items:center;margin-bottom:14px}#hi svg{width:52px;flex:none}#hi p{background:var(--soft);border-radius:14px;border-top-left-radius:3px;padding:9px 14px}
+.gift{background:var(--hit);border-radius:12px;padding:16px 18px;display:grid;gap:10px;font-size:18px}.gift>b{font-size:15px;color:var(--dim)}.gift .q{font-weight:700}.gift p:empty,.gift .two:empty{display:none}.gift .opt{border-color:var(--edge)}.gift .opt:disabled{opacity:.55}.gift .yes{background:var(--act);color:var(--onact);border-color:var(--act)}
+</style><link rel="stylesheet" href="google.css"></head><body>
+<header><div class="hd"><h1 id="src">二上理化</h1><span id="left"></span><button id="look" type="button">換活潑版</button><button id="mode" type="button">換深底</button><button id="back" type="button" hidden>回首頁</button></div><div id="qrow"><p id="prob"></p><button class="pk" id="peek" type="button" aria-expanded="false">看圖</button></div></header>
+<main>
+<section id="home"><div id="acct"></div><div id="hi" hidden><svg id="hicat" viewBox="0 0 100 100" aria-hidden="true"></svg><p id="hitext"></p></div><div id="books" role="group" aria-label="選一冊"></div><div id="chaps" role="group" aria-label="選一章"></div><div id="tabs" role="group" aria-label="選一節"></div><div id="cards"></div>
+<div id="more"><div><div><h2>考前複習</h2><p>告訴我你有幾分鐘，我來安排今天的題目。也可以自己選範圍和題數。</p></div><button class="go" id="to-review" type="button">安排複習</button></div>
+<div><div><h2>錯題紀錄</h2><p id="weak"></p></div><button class="line" id="to-book" type="button">看錯題</button></div>
+<div><div><h2>學習進度</h2><p>每一章、每一課完成了百分之幾，這週練習了幾天，哪裡還不穩。</p></div><button class="line" id="to-prog" type="button">看進度</button></div></div>
+<small id="sync" hidden></small></section>
+<section id="hook" hidden></section>
+<section id="lab" hidden></section>
+<section id="review" hidden><div>
+<fieldset><legend>範圍</legend><div id="f-book"></div><div id="f-chap"></div><div id="f-les"></div></fieldset><fieldset><legend>難度</legend><div id="f-lv"></div></fieldset><fieldset><legend>出題方式</legend><div id="f-src"></div></fieldset><fieldset><legend>份量</legend><div id="f-by"></div><div id="f-n"></div></fieldset></div>
+<div id="plan"><h2 id="p-sum"></h2><p id="p-note"></p><ul id="p-list"></ul><button class="go" id="p-go" type="button">開始</button></div></section>
+<section id="book" hidden></section>
+<section id="prog" hidden></section>
+<section id="work" hidden><div id="steps"></div><div id="grid">
+<section id="board" aria-label="白板"><p id="cap"></p><div id="pic"></div><div id="eq" aria-live="polite"></div></section>
+<section id="coach" aria-label="教練"><div class="top"><svg id="cat" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 50L17 10l26 18zM84 50l-1-40-26 18z" fill="#cfa06a" stroke="#26282d" stroke-width="2.5" stroke-linejoin="round"/><path d="M22 34l1-13 11 9zM78 34l-1-13-11 9z" fill="#f4a9a0"/><ellipse cx="50" cy="56" rx="38" ry="34" fill="#dcb482" stroke="#26282d" stroke-width="2.5"/><ellipse cx="50" cy="69" rx="19" ry="14" fill="#fff3df"/><g fill="#cfe3ea" fill-opacity=".45" stroke="#3d6275" stroke-width="3"><circle cx="35" cy="57" r="13"/><circle cx="65" cy="57" r="13"/><path d="M48 55q2-2 4 0M22 54l-8-4M78 54l8-4" fill="none"/></g><circle cx="35" cy="57" r="5"/><circle cx="65" cy="57" r="5"/><circle cx="37" cy="55" r="1.6" fill="#fff"/><circle cx="67" cy="55" r="1.6" fill="#fff"/><path d="M46 64h8l-4 5z" fill="#c5604f"/><path d="M50 69q-6 8-11 2M50 69q6 8 11 2M12 62l15 3M12 72l15-2M88 62l-15 3M88 72l-15-2" fill="none" stroke="#26282d" stroke-width="2" stroke-linecap="round"/></svg><div><h2 id="name"></h2><small id="pos"></small></div></div>
+<div id="log" aria-live="polite"></div><div id="ask"></div><div id="help"></div></section></div></section>
+<section id="end" hidden></section>
+</main>
+<script>window.SITE={"id": "junior", "label": "白板家教　國中理化", "keys": ["science-2a-v1*"], "scripts": ["labs.js", "labs2.js", "hooks.js", "core.js", "q1.js", "q2.js", "q3.js", "q4.js", "q5.js", "q6.js", "q7.js", "jokes.js", "fun.js", "app.js", "search.js", "search-board.js"]}</script>
+<script src="config.js"></script><script src="google.js"></script></body></html>

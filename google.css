@@ -1,0 +1,12 @@
+/* 登入畫面與帳號列。顏色用各頁自己的變數：--bg --board --line --ink --dim --act --onact --bad */
+.gate{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;overflow:auto;padding:20px}
+.gate-card{margin:auto;max-width:440px;width:100%;background:var(--board);border:1.5px solid var(--line);border-radius:14px;padding:28px 26px;display:grid;gap:12px}
+.gate-card h1{margin:0;font-size:28px;line-height:1.35;font-weight:900;color:var(--ink)}.gate-card p{margin:0}
+.gate-card .go{width:100%}.gate-s{color:var(--dim);font-size:15px}
+body.gated{overflow:hidden}body.gated>header,body.gated>main{visibility:hidden}
+.acct{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:16px;font-size:15px}
+.acct img{width:28px;height:28px;border-radius:50%}
+.acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14em}
+.acct a,.acct button{border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:10px;min-height:44px;padding:8px 14px;font-size:15px;text-decoration:none}
+.acct-s{margin:0;color:var(--dim)}.acct-s[data-s=readonly],.acct-s[data-s=err]{color:var(--bad)}
+.old{background:var(--soft);border-radius:12px;padding:16px 18px;margin-bottom:16px;display:grid;gap:10px;justify-items:start}.old p{margin:0}
