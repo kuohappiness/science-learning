@@ -1,0 +1,22 @@
+// 每一課的懸念開場從頭走到過關：NODE_PATH=$(npm root -g) node test/hooks.js <原始檔資料夾> [截圖資料夾] [只測哪一課]
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
+const [root,shots,only]=process.argv.slice(2),T={'.html':'text/html','.js':'text/javascript','.mp3':'audio/mpeg','.svg':'image/svg+xml','.png':'image/png'};
+const srv=http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(q.url.split(/[?#]/)[0]));if(p.endsWith('/'))p+='index.html';fs.readFile(p,(e,b)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(p)]||'text/plain'});r.end(b)})}).listen(0);
+(async()=>{const b=await chromium.launch(),errs=[],U=`http://localhost:${srv.address().port}/`;
+  const open=async(o)=>{const c=await b.newContext(o),p=await c.newPage();p.setDefaultTimeout(5000);await p.route(/googleapis|gstatic/,r=>r.abort());await p.addInitScript(()=>{window.claude={hot:{snapshot:f=>window.snap=f}}});await p.goto(U,{waitUntil:'load'});return p};
+  const first=await open({}),ids=only?[only]:await first.evaluate(()=>Object.keys(HOOKS));
+  const run=async(id,name,o)=>{const bad=x=>errs.push(`${id} ${name}：${x}`);try{const p=await open(o),mp=[];p.on('pageerror',e=>bad(e.message));p.on('request',r=>/mp3/.test(r.url())&&mp.push(r.url().match(/h-\w+-(\w+)\.mp3/)[1]));p.on('response',r=>r.status()>=400&&bad('讀不到 '+r.url()));
+    let n=0;const shot=async()=>{if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))bad('畫面太寬');if(/NaN|undefined/.test(await p.innerHTML('main')))bad('畫面有 NaN 或 undefined');if(shots)await p.screenshot({path:`${shots}/${id}-${name}-${String(n++).padStart(2,'0')}.png`})};
+    const H=await p.evaluate(id=>{FIND.hook(id);const H=hookOf(id);return{a:H.a,go:H.go.length,x:(H.x||[]).length,lines:Object.keys(hookLines(id))}},id);
+    await shot();if(mp.length)bad('旁白應該預設關閉');await p.getByRole('button',{name:'打開旁白'}).click();await p.locator('#hook .opt').nth(H.a).click();
+    const go=p.locator('#hook .side .go'),range=p.locator('#hook input');
+    // 每支拉桿一格一格拉到底，看到結果才往下
+    for(let i=0;i<H.go;i++){const [lo,hi,step,v]=await range.evaluate(e=>[+e.min,+e.max,+e.step,+e.value]),to=v===hi?lo:hi,k=Math.round(Math.abs(to-v)/step);if(await go.count())bad('還沒動手就看到結果');
+      for(let j=1;j<=k;j++){await range.fill(String(+(v+(to-v)*j/k).toFixed(4)));if(j===Math.round(k/2))await shot()}if(!await go.count())bad(`第 ${i+1} 段拉到底沒有結果`);await shot();await go.click()}
+    for(let i=0;i<H.x;i++){if(await range.count()){await range.fill(await range.getAttribute('max'))}await shot();await go.click()}
+    if(await p.isHidden('#lab'))bad('沒有進到實驗');if(mp.join()!==H.lines.join())bad(`旁白順序 ${mp} 應為 ${H.lines}`);
+    await p.getByRole('button',{name:'開始上課'}).click();await shot();
+    for(let i=0;i<40&&await p.isHidden('#end');i++){const q=await p.evaluate(()=>{const s=snap();return{k:s.q.kind,a:s.q.a}});if(q.k==='num'){await p.fill('#ans1',String(q.a));await p.click('#ask form .go')}else await p.locator('#ask .opt').nth(q.a).click();if(!i)await shot();await p.locator('#ask .go').first().click()}
+    if(!await p.locator('.hkey').count())bad('過關沒有謎底');await p.locator('.hkey').scrollIntoViewIfNeeded();await shot();await p.context().close()}catch(e){bad(e.message.split('\n')[0])}};
+  await Promise.all(ids.flatMap(id=>[run(id,'電腦',{viewport:{width:1100,height:760}}),run(id,'手機',{viewport:{width:375,height:800},colorScheme:'dark'})]));
+  console.log(errs.length?errs.join('\n'):`ok ${ids.length} 課開場，電腦和手機都走到過關`);await b.close();srv.close();process.exit(errs.length?1:0)})();

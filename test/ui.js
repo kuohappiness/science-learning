@@ -46,6 +46,6 @@ const cloud=u=>JSON.parse(store['scienceRecords/'+u].v.data).junior,sleep=ms=>ne
 
   // 每一課、旁白、圖示、搜尋
   assert.deepEqual(await r.evaluate(()=>LESSONS.flatMap(l=>['base','adv'].flatMap(v=>l[v].filter(k=>{FIND.step(l.id,v,k);return document.getElementById('name').textContent!==SK[k].name})))),[]);
-  assert.deepEqual(await r.evaluate(async()=>{const u=[...document.querySelectorAll('link[rel*=icon]')].map(l=>l.href).concat(Object.keys(HOOKS).flatMap(h=>['q','r',...(HOOKS[h].x||[]).map((_,i)=>'x'+(i+1))].map(x=>`audio/h-${h}-${x}.mp3`)));const bad=[];for(const x of u)if(!(await fetch(x)).ok)bad.push(x);return bad}),[]);console.log('ok 每一課打得開，旁白和圖示都在');
+  assert.deepEqual(await r.evaluate(async()=>{const u=[...document.querySelectorAll('link[rel*=icon]')].map(l=>l.href).concat(Object.keys(HOOKS).flatMap(h=>Object.keys(hookLines(h)).map(x=>`audio/h-${h}-${x}.mp3`)));const bad=[];for(const x of u)if(!(await fetch(x)).ok)bad.push(x);return bad}),[]);console.log('ok 每一課打得開，旁白和圖示都在');
   const f=await device('b');await f.goto(U);await login(f);await f.fill('.sb input','密度');await f.waitForSelector('.sb-h');await shot(f,'5-搜尋');await f.click('.sb-h');console.log('ok 關鍵字搜尋');
   assert.deepEqual(errs,[]);await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

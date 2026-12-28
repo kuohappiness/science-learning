@@ -88,29 +88,28 @@ const enter = id => HOOKS[id] && !(id in (D.hook ||= {})) ? hook(id) : lab(id);
 const au = new Audio(); let mute = true; try { mute = localStorage.getItem(KEY + '-mute') !== '0'; } catch {}
 function voice(f) { au.pause(); if (f && !mute) { au.src = `audio/${f}.mp3`; au.play().catch(() => {}); } }
 function hook(id) {
-  const l = LESSONS.find(l => l.id === id), H = HOOKS[id]; D.hook ||= {}; setCh(l.at); st = { v: 'hook', les: id }; show('hook'); head(l.title, H.t);
-  const G = el('div', 'lg'), left = el('div', 'lpic'), pic = el('div', 'pic'), side = el('div', 'side'), say = el('p', 'say', H.q), act = el('div', 'side'), r = el('div', 'two'); say.setAttribute('aria-live', 'polite');
-  left.append(pic); side.append(say, act, r); G.append(left, side); $('hook').replaceChildren(G); pic.innerHTML = H.draw(H.c[4], 0); let now = 'q';
-  H.o.forEach((x, i) => btn(act, 'opt', x, () => { D.hook[id] = i; save(); play(i); }));
-  const go = btn(r, 'line', '跳過開場', () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } after(); }); let after = () => lab(id);
-  const m = btn(r, 'line', '', () => { mute = !mute; try { localStorage.setItem(KEY + '-mute', mute ? '1' : '0'); } catch {} m.textContent = mute ? '打開旁白' : '關掉旁白'; voice(now && `h-${id}-${now}`); }); m.textContent = mute ? '打開旁白' : '關掉旁白'; voice(`h-${id}-q`);
-  function play(i) {
-    voice(); now = ''; const [name, lo, hi, step, v0, unit] = H.c, mine = el('p', '', `你猜：${H.o[i]}`), g = el('div', 'ctl'), h = el('b', '', name), o = el('output'), w = el('div', 'drag'), a = el('input'); let v = v0, seen = false;
-    put(say, H.todo); Object.assign(a, { type: 'range', min: lo, max: hi, step }); a.setAttribute('aria-label', name); h.append(o); g.append(h, w); act.replaceChildren(mine, g);
-    const set = x => { v = Math.min(hi, Math.max(lo, x)); a.value = v; o.textContent = unit ? `${v} ${unit}` : ''; a.setAttribute('aria-valuetext', `${v}${unit}`); pic.innerHTML = H.draw(v, 1);
-      if (!seen && H.done(v)) { seen = true; const ok = i === H.a; put(say, `${ok ? '你猜對了。' : '和你猜的不一樣。'}${H.r}`); act.append(el('p', 'why', H.x ? H.xask : H.why)); go.className = 'go'; go.textContent = H.x ? '打開光線透視' : '去實驗找原因'; if (H.x) after = () => explain(1); now = 'r'; voice(`h-${id}-r`); } };
-    btn(w, '', '−', () => set(v - step)).setAttribute('aria-label', name + '減少'); w.append(a); btn(w, '', '＋', () => set(v + step)).setAttribute('aria-label', name + '增加'); a.oninput = () => set(+a.value); set(v0); a.focus({ preventScroll: true });
-  }
-  /* 說明步驟：同一個畫面，一次多畫一樣東西 */
-  function explain(n) {
-    const end = n === H.x.length, b = el('div', 'two'); now = `x${n}`; voice(`h-${id}-${now}`); pic.innerHTML = H.draw(n, 2); put(say, H.x[n - 1]); act.replaceChildren(el('p', '', `光線透視　第 ${n} 步，共 ${H.x.length} 步`));
-    if (end) act.append(el('p', 'why', H.why)); if (n > 1) { btn(b, 'line', '上一步', () => explain(n - 1)); act.append(b); }
-    go.textContent = end ? '去實驗找原因' : '下一步'; after = () => end ? lab(id) : explain(n + 1);
-  }
+  const l = LESSONS.find(l => l.id === id), H = hookOf(id), s = { ...H.s }; D.hook ||= {}; setCh(l.at); st = { v: 'hook', les: id }; show('hook'); head(l.title, H.t);
+  const G = el('div', 'lg'), left = el('div', 'lpic'), pic = el('div', 'pic'), side = el('div', 'side'), say = el('p', 'say'), act = el('div', 'side'), r = el('div', 'two'); say.setAttribute('aria-live', 'polite');
+  left.append(pic); side.append(say, act, r); G.append(left, side); $('hook').replaceChildren(G);
+  let now, after = () => lab(id), guess; const speak = k => { now = k; voice(k && `h-${id}-${k}`); }, draw = (p, n) => pic.innerHTML = H.draw(s, p, n);
+  const go = btn(r, 'line', '跳過開場', () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } after(); }), main = (x, f) => { go.className = 'go'; go.textContent = x; after = f; };
+  const m = btn(r, 'line', '', () => { mute = !mute; try { localStorage.setItem(KEY + '-mute', mute ? '1' : '0'); } catch {} m.textContent = mute ? '打開旁白' : '關掉旁白'; speak(now); }); m.textContent = mute ? '打開旁白' : '關掉旁白';
+  /* 拉桿：改狀態 s 的一個值，每動一下就重畫 */
+  const slider = ([k, name, lo, hi, step, unit], upd) => { const g = el('div', 'ctl'), h = el('b', '', name), o = el('output'), w = el('div', 'drag'), a = el('input'); Object.assign(a, { type: 'range', min: lo, max: hi, step }); a.setAttribute('aria-label', name); h.append(o); g.append(h, w); act.append(g);
+    const set = x => { s[k] = Math.min(hi, Math.max(lo, x)); a.value = s[k]; o.textContent = unit ? `${s[k]} ${unit}` : ''; a.setAttribute('aria-valuetext', `${s[k]}${unit}`); upd(); };
+    btn(w, '', '−', () => set(s[k] - step)).setAttribute('aria-label', name + '減少'); w.append(a); btn(w, '', '＋', () => set(s[k] + step)).setAttribute('aria-label', name + '增加'); a.oninput = () => set(+a.value); set(s[k]); a.focus({ preventScroll: true }); };
+  /* 1 下注 */
+  put(say, H.q); draw(0); speak('q'); H.o.forEach((x, i) => btn(act, 'opt', x, () => { D.hook[id] = guess = i; save(); play(0); }));
+  /* 2 動手：拉到看見結果，才出現下一步。最後一段才說猜得對不對 */
+  function play(i) { const g = H.go[i], last = i === H.go.length - 1; let seen = false; speak(''); Object.assign(s, g.set); put(say, g.do); act.replaceChildren(el('p', '', `你猜：${H.o[guess]}`)); go.className = 'line'; go.textContent = '跳過開場'; after = () => lab(id);
+    slider(g.c, () => { draw(1, i + 1); if (seen || !g.done(s)) return; seen = true; put(say, (last ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '') + g.r); act.append(el('p', 'why', g.ask || H.why)); main(last && !H.x ? '去實驗找原因' : g.next, last ? H.x ? () => explain(1) : () => lab(id) : () => play(i + 1)); speak(g.id || `r${i + 1}`); }); }
+  /* 3 透視：同一個畫面，一次多畫一樣東西 */
+  function explain(n) { const x = H.x[n - 1], end = n === H.x.length; Object.assign(s, H.xs); put(say, x.say); act.replaceChildren(el('p', '', `${H.xt}　第 ${n} 步，共 ${H.x.length} 步`)); x.c ? slider(x.c, () => draw(2, n)) : draw(2, n);
+    if (end) act.append(el('p', 'why', H.why)); if (n > 1) { const b = el('div', 'two'); btn(b, 'line', '上一步', () => explain(n - 1)); act.append(b); } main(end ? '去實驗找原因' : '下一步', () => end ? lab(id) : explain(n + 1)); speak(`x${n}`); }
   top();
 }
 /* 過關時揭曉開場的謎底 */
-function answerKey(id) { const H = HOOKS[id], i = D.hook?.[id]; if (!H) return ''; const b = el('div', 'hkey'), p = el('div', 'pic'); /* 漸層代號要改名，不然會抓到藏起來的開場畫面 */ p.innerHTML = (H.x ? H.draw(H.x.length, 2) : H.draw(H.c[2], 1)).replaceAll('hk-', 'he-'); b.append(p, el('h2', '', H.t)); if (i >= 0) b.append(el('small', '', `你一開始猜「${H.o[i]}」${i === H.a ? '，猜對了' : ''}`)); b.append(el('p', '', H.key)); return b; }
+function answerKey(id) { const H = hookOf(id), i = D.hook?.[id]; if (!H) return ''; const b = el('div', 'hkey'), p = el('div', 'pic'); /* 漸層代號要改名，不然會抓到藏起來的開場畫面 */ p.innerHTML = (H.x ? H.draw({ ...H.s, ...H.end }, 2, H.x.length) : H.draw({ ...H.s, ...H.end }, 1, H.go.length)).replaceAll('hk-', 'he-'); b.append(p, el('h2', '', H.t)); if (i >= 0) b.append(el('small', '', `你一開始猜「${H.o[i]}」${i === H.a ? '，猜對了' : ''}`)); b.append(el('p', '', H.key)); return b; }
 /* 實驗畫面：大圖、拉桿和任務。做完任務不算進完成度，只打勾 */
 function lab(id, go) {
   const l = LESSONS.find(l => l.id === id), L = LABS[l.lab], first = !(id in (D.lab ||= {})); setCh(l.at); st = { v: 'lab', les: id, go }; show('lab'); head(`${l.title}　實驗`, L.t); D.lab[id] ||= 0; if (first) save();
