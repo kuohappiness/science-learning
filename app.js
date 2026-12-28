@@ -86,10 +86,10 @@ function mount(id, s0, pic, ctl, say, after) {
 const enter = id => HOOKS[id] && !(id in (D.hook ||= {})) ? hook(id) : lab(id);
 /* 旁白預設關閉，在教室也能用；只在換步驟時唸，拉拉桿不會重唸 */
 const au = new Audio(); let mute = true; try { mute = localStorage.getItem(KEY + '-mute') !== '0'; } catch {}
-const later = []; let turn = 0, talking = false;
+const later = []; let turn = 0, talking = false, hush = null;
 function voice(f) { later.length = 0; sound(f, mute); }
 /* 唸完一句才唸下一句。換句時舊的會被打斷，turn 用來分辨是不是現在這一句 */
-function sound(f, quiet) { au.pause(); const me = ++turn; talking = !!f && !quiet; if (!talking) return; const next = () => { if (me !== turn) return; talking = false; if (later.length) sound(later.shift(), mute); }; au.onended = next; au.src = `audio/${f}.mp3`; au.play().catch(next); }
+function sound(f, quiet, then) { au.pause(); const stop = hush, me = ++turn; hush = null; stop?.(); talking = !!f && !quiet; if (!talking) return; const next = () => { if (me !== turn) return; talking = false; if (then) return then(); if (later.length) sound(later.shift(), mute); }; au.onended = next; au.src = `audio/${f}.mp3`; au.play().catch(next); }
 /* 任務打勾的重點：第一次正在唸別的就排隊，最多留最新的兩句，免得聽到時早就在做別的；再做一次時，剛好有空才提醒 */
 function cue(f, again) { if (mute) return; if (!talking) sound(f, false); else if (!again && !later.includes(f)) { later.push(f); if (later.length > 2) later.shift(); } }
 function hook(id, inHall) {
@@ -108,7 +108,7 @@ function hook(id, inHall) {
   const back = (...l) => { const b = el('div', 'two'); l.forEach(([x, f]) => btn(b, 'line', x, f)); act.append(b); };
   /* 有透視的課，上面放分頁 */
   let page = 0, bar; const pages = [['ask', '先猜猜看', () => ask()], H.go && ['go', H.go[0].t, () => play(0)], H.lab && ['lab', H.lab.t, () => beam()], H.sum && ['sum', H.sum.t, () => sum()]].filter(Boolean); if (H.lab) { bar = el('div', 'pick tabs'); $('hook').prepend(bar); }
-  const tabs = k => { page++; bar?.replaceChildren(); if (bar) pages.forEach(([q, x, f], i) => btn(bar, 'chip', `${i + 1}. ${x}`, f).setAttribute('aria-pressed', q === k)); say.className = 'say'; pic.onclick = null; pic.style.cursor = ''; bar2.replaceChildren(); bar2.hidden = true; };
+  const tabs = k => { page++; $('hook').dataset.p = k; bar?.replaceChildren(); if (bar) pages.forEach(([q, x, f], i) => btn(bar, 'chip', `${i + 1}. ${x}`, f).setAttribute('aria-pressed', q === k)); say.className = 'say'; pic.onclick = null; pic.style.cursor = ''; bar2.replaceChildren(); bar2.hidden = true; };
   const mine = () => guess >= 0 ? `你猜：${H.o[guess]}` : '你還沒猜。', verdict = () => guess >= 0 ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '', skip = () => { go.className = 'line'; go.textContent = '跳過開場'; after = () => lab(id); }, leave = () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } lab(id); };
   /* 1 下注 */
   function ask() { tabs('ask'); act.replaceChildren(); skip(); put(say, H.q); draw(0); speak('q'); H.o.forEach((x, i) => btn(act, 'opt', x, () => { D.hook[id] = guess = i; save(); H.go ? play(0) : beam(); })); }
@@ -138,11 +138,15 @@ function hook(id, inHall) {
     else btn(b, 'line', '慢慢重播', () => { L.on.forEach(k => s[k] = true); sync(); upd(); page++; run(true); paintHold(); speak('r2'); });
     b.append(hold);
     act.append(tools, b); if (L.todo.length) act.append(el('h2', '', '試試看'), ul); if (H.sum) main('看重點，做會考題', sum); else { act.append(el('p', 'why', H.why)); finale(leave); } speak('r1'); run(false, calm.matches && L.len ? L.len - .5 : 0); paintHold(); run.step?.(); }
-  function sum() { tabs('sum'); run.step = null; Object.assign(s, H.s, H.end); H.lab.start?.(s); draw(H.sum.pic ?? 2); run(); tap(); const S = H.sum; put(say, verdict() + S.say); const ul = el('ul', 'pts'); S.p.forEach(([h, x]) => { const e = el('li'); e.append(el('b', '', h), el('p', '', x)); ul.append(e); });
-    act.replaceChildren(ul); if (S.view) { const v = el('div', 'pick'); act.prepend(v); const bs = S.view.map(([k, x]) => btn(v, 'chip', x, () => { s.view = k; draw(S.pic); show(); })), show = () => bs.forEach((b, i) => b.setAttribute('aria-pressed', S.view[i][0] === s.view)); show(); } [S.quiz].flat().forEach((Q, n, all) => { const f = el('p', 'say'); f.hidden = true; f.setAttribute('aria-live', 'polite'); act.append(el('h2', '', (all.length > 1 ? `${n + 1}. ` : '') + Q.q)); const bs = Q.o.map((x, i) => btn(act, 'opt', x, () => { bs.forEach((b, j) => b.classList.toggle('pickd', j === i)); f.hidden = false; f.className = i === Q.a ? 'say ok' : 'say no'; put(f, i === Q.a ? Q.yes : Q.no); })); act.append(f); });
+  function sum() { tabs('sum'); run.step = null; Object.assign(s, H.s, H.end); H.lab.start?.(s); draw(H.sum.pic ?? 2); run(); tap(); const S = H.sum; put(say, verdict() + S.say); const ul = el('ul', 'pts'); const items = S.p.map(([h, x], i) => { const e = el('li'), d = PICS[id]?.[i], b = el('div', 'two'); e.append(el('b', '', h)); if (d) { const f = el('div'); f.innerHTML = pointPic(d, `p${i}-`); e.append(f); } e.append(el('p', '', x), b); const y = btn(b, 'line', '聽這一點', () => y.textContent === '停止' ? voice('') : read(i)); ul.append(e); return [e, y]; });
+    /* 唸到哪一點，就亮哪一點；依序播放時會捲到那一點 */
+    const all = btn(act, 'line', '依序播放重點', () => all.textContent === '停止播放' ? voice('') : read(0, true)), read = (i, on) => { const [e, y] = items[i]; later.length = 0; sound(`h-${id}-p${i + 1}`, false, () => { hush?.(); hush = null; if (on && items[i + 1]) read(i + 1, true); }); e.classList.add('on'); y.textContent = '停止'; if (on) { all.textContent = '停止播放'; e.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } hush = () => { e.classList.remove('on'); y.textContent = '聽這一點'; all.textContent = '依序播放重點'; }; };
+    act.replaceChildren(all, ul); if (S.view) { const v = el('div', 'pick'); act.prepend(v); const bs = S.view.map(([k, x]) => btn(v, 'chip', x, () => { s.view = k; draw(S.pic); show(); })), show = () => bs.forEach((b, i) => b.setAttribute('aria-pressed', S.view[i][0] === s.view)); show(); } [S.quiz].flat().forEach((Q, n, all) => { const f = el('p', 'say'); f.hidden = true; f.setAttribute('aria-live', 'polite'); act.append(el('h2', '', (all.length > 1 ? `${n + 1}. ` : '') + Q.q)); const bs = Q.o.map((x, i) => btn(act, 'opt', x, () => { bs.forEach((b, j) => b.classList.toggle('pickd', j === i)); f.hidden = false; f.className = i === Q.a ? 'say ok' : 'say no'; put(f, i === Q.a ? Q.yes : Q.no); })); act.append(f); });
     act.append(el('p', 'why', H.why)); finale(leave); speak('x1'); top(); }
   top();
 }
+/* 重點頁的小圖。漸層代號要改名才不會互相抓錯；系統設定少一點動畫時，拿掉會動的部分 */
+const pointPic = ([b, alt], pre) => { const x = `<svg viewBox="0 0 400 200" role="img" aria-label="${alt}">${b}</svg>`.replaceAll('hk-', pre); return calm.matches ? x.replace(/<animate[^>]*\/>/g, '') : x; };
 /* 過關時揭曉開場的謎底 */
 function answerKey(id) { const H = hookOf(id), i = D.hook?.[id]; if (!H) return ''; const b = el('div', 'hkey'), p = el('div', 'pic'), z = { ...H.s, ...H.end, still: true }; /* 漸層代號要改名，不然會抓到藏起來的開場畫面 */ p.innerHTML = H.draw(z, H.sum?.pic ?? (H.lab ? 2 : 1), H.go?.length).replaceAll('hk-', 'he-'); b.append(p, el('h2', '', H.t)); if (i >= 0) b.append(el('small', '', `你一開始猜「${H.o[i]}」${i === H.a ? '，猜對了' : ''}`)); b.append(el('p', '', H.key)); return b; }
 /* 實驗畫面：大圖、拉桿和任務。做完任務不算進完成度，只打勾 */
