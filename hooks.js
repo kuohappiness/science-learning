@@ -1,7 +1,8 @@
 /* 懸念開場：進實驗前先看一個生活怪事，先猜，再動手拉出結果；為什麼留到實驗和上課去找，過關時揭曉謎底。
    HOOKS[課的代號] = { t 標題, q 懸念和問題, o 選項, a 正解是第幾個, c 拉桿 [名稱, 最小, 最大, 間隔, 起始, 單位], todo 動手的指示,
      done(v) 拉到哪裡算看到結果, r 結果, why 留給實驗的懸念, key 過關後的謎底, draw(v, p) 畫圖：p 是 0 還沒猜、1 動手中 }
-   猜完之前，圖上不能露出答案。旁白在 audio/，檔名是 h-代號-q.mp3（懸念）和 h-代號-r.mp3（結果），改了 q、r、why 要重錄。 */
+   有 x 的開場，看到結果以後多幾步說明：xask 是帶進去的問題，x 是每一步的話，畫圖時 p 是 2、v 是第幾步，why 留到最後才說。
+   猜完之前，圖上不能露出答案。旁白在 audio/，檔名是 h-代號-q.mp3（懸念）、h-代號-r.mp3（結果，接著唸 why 或 xask）、h-代號-x1.mp3（說明第 1 步，最後一步接著唸 why），改了字要重錄。 */
 const HOOKS = {};
 {
 const K = '#26324a', T = (x, y, t, s = 17, a = 'middle') => `<text x="${x}" y="${y}" font-size="${s}" text-anchor="${a}">${t}</text>`;
@@ -71,14 +72,26 @@ HOOKS.mirror = { t: '照全身，鏡子要多大？', q: '你身高 160 公分�
 const look = a => { const tw = Math.tan(Math.asin(Math.sin(a * rad) / N)), ta = Math.tan(a * rad); return { x: EX + S * (H * ta + D * tw), d: a < .1 ? D / N : D * tw / ta }; };
 const seen = x => { let lo = 0, hi = 75; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; look(m).x < x ? lo = m : hi = m; } return look(lo).d; };
 let line = ''; for (let x = EX; x <= 650; x += 6) line += `L${x} ${(W + S * seen(x)).toFixed(1)}`; const near = seen(X0);
-const stone = f => [160, 232, 300, 470, 545, 610].map((x, i) => `<ellipse cx="${x}" cy="${f(x) + 3}" rx="${13 + i % 3 * 6}" ry="${6 + i % 2 * 3}" fill="${['#8c8f86', '#a59b86', '#77807f'][i % 3]}" stroke="#4c554f" stroke-width="1.5"/>`).join('');
+const stone = f => [160, 215, 268, 480, 545, 610].map((x, i) => `<ellipse cx="${x}" cy="${f(x) + 3}" rx="${13 + i % 3 * 6}" ry="${6 + i % 2 * 3}" fill="${['#8c8f86', '#a59b86', '#77807f'][i % 3]}" stroke="#4c554f" stroke-width="1.5"/>`).join('');
+const SX = 330, stoneD = seen(SX), hit = (() => { let lo = 0, hi = 75; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; look(m).x < SX ? lo = m : hi = m; } return EX + S * H * Math.tan(lo * rad); })();
+const pebble = (y, o = 1) => `<ellipse cx="${SX}" cy="${y - 5}" rx="19" ry="11" fill="#e08a3c" stroke="${K}" stroke-width="2.5" opacity="${o}"/>`;
 HOOKS.refr = { t: '溪水看起來很淺，真的嗎？', q: '夏天的溪邊，水很清，一眼就看到底，看起來只到膝蓋。真的走下去，水會到哪裡？', o: ['還不到膝蓋', '剛好到膝蓋', '到大腿根'], a: 2,
-  c: ['往下踩', 0, 80, 5, 0, '公分'], todo: '慢慢往下踩，看腳會不會停在你看到的水底。', done: v => v >= 80, r: '踩到底是 80 公分，水到大腿根。水底一直在那裡，是眼睛被騙了。', why: '光從水裡出來的時候，轉了一個彎。它往哪邊彎？去實驗找出來。',
-  key: '光從水進到空氣會偏離法線，眼睛卻以為光走直線，所以水底看起來比真正的淺。去溪邊或水池，千萬別用眼睛判斷深淺。',
-  draw: (v, p) => { const real = p && v > near, foot = W + v * S;
-    return svg(R(0, 0, 640, 230, SKY) + P('M130 225Q220 96 330 160Q430 70 640 150V225Z', '#9cc3a0', 0, 'none') + P('M250 225Q380 150 470 186Q560 150 640 190V225Z', '#76a883', 0, 'none') + R(100, W, 540, 175, SEA) + (real ? R(100, B, 540, 400 - B, '#b9a27a') + stone(() => B) : P(`M100 400${line}V400Z`, '#b9a27a', 0, 'none') + stone(x => W + S * seen(x)))
-      + (p ? kid(X0, foot, '#d8694f', 1, -1) + `<rect x="${X0 - 40}" y="${W}" width="80" height="${v * S}" fill="#58aab5" opacity=".42"/>` : '') + (real ? P('M' + line.slice(1), 'none', 4, '#fff', 'stroke-dasharray="4 8"') : '') + P(`M100 ${W}H640`, 'none', 4, '#fff') + P('M0 222H126L118 400H0Z', '#8a7550', 0, 'none') + R(0, 218, 128, 14, '#6f9f5c') + cat(42, 222) + kid(EX - 9, 220)
-      + (p ? '' : P(`M${EX} ${W - H * S}L${X0} ${W + S * near}`, 'none', 3.5, '#fff', 'stroke-dasharray="9 7"') + T(X0, 330, '看起來只到膝蓋', 21)) + (real ? T(232, 386, '白色虛線：你看到的水底', 20) + T(X0 + 44, 384, v >= D ? '踩到底了' : '腳還沒踩到底！', 22, 'start') : ''), '一個人站在溪邊看水底', 640, 400); } }; }
+  c: ['往下踩', 0, 80, 5, 0, '公分'], todo: '換你走下水。慢慢往下踩，看腳會不會停在剛才看到的水底。', done: v => v >= 80, r: '踩到底是 80 公分，水到大腿根，比看起來深多了。', why: '光為什麼在水面會轉彎？什麼時候又完全不轉彎？去實驗找出來。',
+  /* 光線透視：在同一個畫面上，一步一步畫出考卷上的成像圖。畫圖時 p 是 2，v 是第幾步 */
+  xask: '眼睛是怎麼被騙的？回到岸上，打開光線透視看看。', x: ['石頭的光從水底出發。一離開水面就轉彎，偏離法線，再進到你的眼睛。', '可是大腦以為光只會走直線，所以順著進到眼睛的光，直直往回找。', '找到的地方比較高，那是石頭的虛像，真正的石頭在更下面。大腦把石頭看高了，水就變淺了。'],
+  key: '光從水進到空氣會偏離法線，大腦卻以為光走直線，所以看到的是比較高的虛像，水就變淺了。去溪邊或水池，千萬別用眼睛判斷深淺。',
+  draw: (v, p) => { const real = p === 2 || p && v > near, foot = W + v * S, ey = W - H * S, vy = W + S * stoneD;
+    let g = R(0, 0, 640, 230, SKY) + P('M130 225Q220 96 330 160Q430 70 640 150V225Z', '#9cc3a0', 0, 'none') + P('M250 225Q380 150 470 186Q560 150 640 190V225Z', '#76a883', 0, 'none') + R(100, W, 540, 175, SEA) + (real ? R(100, B, 540, 400 - B, '#b9a27a') + stone(() => B) + pebble(B) : P(`M100 400${line}V400Z`, '#b9a27a', 0, 'none') + stone(x => W + S * seen(x)) + pebble(vy));
+    if (p === 1) g += kid(X0, foot, '#4f86b8', 1, -1) + `<rect x="${X0 - 40}" y="${W}" width="80" height="${v * S}" fill="#58aab5" opacity=".42"/>`;
+    if (real) g += P('M' + line.slice(1), 'none', 4, '#fff', `stroke-dasharray="4 8" opacity="${p === 2 ? .75 : 1}"`);
+    g += P(`M100 ${W}H640`, 'none', 4, '#fff') + P('M0 222H126L118 400H0Z', '#8a7550', 0, 'none') + R(0, 218, 128, 14, '#6f9f5c') + cat(42, 222) + (p === 1 ? '' : kid(EX - 9, 220));
+    if (!p) { const y = W + S * near; g += P(`M${X0} ${W + 5}V${y - 4}M${X0 - 9} ${W + 5}H${X0 + 9}M${X0 - 9} ${y - 4}H${X0 + 9}`, 'none', 4) + T(X0 + 16, (W + y) / 2 + 8, '看起來只到膝蓋', 24, 'start'); }
+    if (p === 1 && real) g += T(236, 388, '白色虛線：剛才看到的水底', 22) + T(X0 + 34, 388, v >= D ? '踩到底了' : '腳還沒踩到底！', 24, 'start');
+    if (p === 2) { const t = (a, b, x, y, q) => { const n = Math.hypot(a - x, b - y), mx = x + (a - x) * q, my = y + (b - y) * q, ux = (a - x) / n, uy = (b - y) / n; return P(`M${mx - 9 * ux - 8 * uy} ${my - 9 * uy + 8 * ux}L${mx + 7 * ux} ${my + 7 * uy}L${mx - 9 * ux + 8 * uy} ${my - 9 * uy - 8 * ux}`, 'none', 5, '#ffd23f'); };
+      g += P(`M${hit} ${W - 74}V${W + 88}`, 'none', 2.5, K, 'stroke-dasharray="6 6"') + T(hit + 8, W - 58, '法線', 22, 'start') + P(`M${SX} ${B - 6}L${hit} ${W}L${EX} ${ey}`, 'none', 9, K) + P(`M${SX} ${B - 6}L${hit} ${W}L${EX} ${ey}`, 'none', 5, '#ffd23f') + t(hit, W, SX, B - 6, .55) + t(EX, ey, hit, W, .45) + T(SX + 28, B + 24, '真正的石頭', 24, 'start');
+      if (v > 1) g += P(`M${hit} ${W}L${SX} ${vy - 5}`, 'none', 9, '#fff') + P(`M${hit} ${W}L${SX} ${vy - 5}`, 'none', 4.5, '#c0392b', 'stroke-dasharray="8 8"');
+      if (v > 2) g += pebble(vy, .6) + T(SX + 28, vy + 4, '看到的石頭（虛像）', 24, 'start'); else if (v > 1) g += T(SX + 28, vy + 4, '大腦往這裡找', 24, 'start'); }
+    return svg(g, p === 2 ? '石頭的光在水面偏離法線進入眼睛，往回延長的虛線指向比較高的虛像' : p ? '一個人走進溪水，往下踩' : '一個人站在溪邊看水底', 640, 400); } }; }
 
 /* 5-3 沸騰：火力只改變氣泡和水蒸氣，不改變溫度 */
 HOOKS.melt = { t: '水滾了再開大火，麵會更快熟嗎？', q: '水已經滾了，麵還在鍋子裡煮。把火開到最大，水會變得更燙嗎？', o: ['會，火越大，水越燙', '會，但只高一點點', '不會，水還是一樣燙'], a: 2,

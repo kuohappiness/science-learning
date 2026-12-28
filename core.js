@@ -15,8 +15,8 @@ const D2 = n => Math.round(n * 100) / 100;
 /* 錯誤說明：先放的優先，跟正解一樣的自動拿掉 */
 const no = (a, list) => { const o = {}; for (const [v, t] of list) { const k = key(v); if (k !== key(a) && !(k in o)) o[k] = t; } return o; };
 const num = (p, a, unit, wrong, ok, hint, x = {}) => ({ p, kind: 'num', a, unit, no: no(a, wrong), ok, hint: [].concat(hint), show: M(a) + (unit ? ' ' + unit : ''), ...x });
-/* opts：[文字, 錯誤說明]，沒有說明的是正解 */
-const opt = (p, opts, ok, hint, x = {}) => { const o = x.keep ? opts : shuf(opts), a = o.findIndex(i => !i[1]); return { p, kind: 'opt', opts: o.map(i => i[0]), a, no: Object.fromEntries(o.map((i, k) => [k, i[1]]).filter(i => i[1])), ok, hint: [].concat(hint), show: o[a][0], ...x }; };
+/* opts：[文字, 錯誤說明]，沒有說明的是正解。x.sort：照 ①②③ 的順序排，給看圖選編號的題目用 */
+const opt = (p, opts, ok, hint, x = {}) => { const o = x.keep ? opts : x.sort ? [...opts].sort((a, b) => a[0] < b[0] ? -1 : 1) : shuf(opts), a = o.findIndex(i => !i[1]); return { p, kind: 'opt', opts: o.map(i => i[0]), a, no: Object.fromEntries(o.map((i, k) => [k, i[1]]).filter(i => i[1])), ok, hint: [].concat(hint), show: o[a][0], ...x }; };
 /* 白板上的實驗：V 可以拉，P 是出題用的靜態圖（不顯示答案） */
 const V = (id, s = {}) => ({ t: 'lab', id, s }), P = (id, s = {}) => ({ t: 'pic', id, s: { ...s, q: 1 } });
 /* 題庫：每題 [題目, 正解, [[錯的選項, 為什麼錯]…], 說明, 提示, 其他] */
