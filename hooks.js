@@ -1,8 +1,9 @@
 /* 懸念開場，三段式：下注（先猜）→ 動手（拉出結果）→ 透視（在同一個畫面接到考卷上的圖，光點會跑）。流程在 app.js 的 hook()，新增一課只要在這裡加一筆。
    HOOKS[課的代號] = { t 標題, q 懸念和問題, o 選項, a 正解是第幾個, s 起始狀態, end 過關時謎底圖的狀態, why 留給實驗的懸念, key 過關後的謎底,
      go 動手，可以有好幾段：[{ t 頁名, do 指示, c 拉桿 [狀態代號, 名稱, 最小, 最大, 間隔, 單位], auto 自動拉到底的按鈕（可以不寫）, set 進這一段時改哪些狀態, done(s) 算看到結果, r 結果, ask 帶到下一段的問題, next 按鈕的字 }],
-     lab 透視或自由實驗，光點一直跑：{ t 頁名, intro 旁白, cs 拉桿, tog 開關 [狀態代號, 名稱], on 重播時要打開的開關, len 動畫一圈幾秒, slow 重播的旁白, say(s) 看到什麼, todo 任務 [說明, 做到了沒], steps 分步 [名稱, 從第幾秒開始, 說明] }，有 steps 就不用 say，
-     sum 重點頁：{ t 頁名, say 旁白, p 重點 [標題, 說明], quiz { q, o, a, yes 答對, no 提示 } },
+     lab 透視或自由實驗，光點一直跑：{ t 頁名, intro 旁白, cs 拉桿, tog 開關 [狀態代號, 名稱], on 重播時要打開的開關, len 動畫一圈幾秒, slow 重播的旁白, say(s) 看到什麼, todo 任務 [說明, 做到了沒], steps 分步 [名稱, 從第幾秒開始, 說明]，有 steps 就不用 say；
+       會一直往前跑、不重播的課（例子是 wave）：不寫 len，slowmo 用慢動作代替重播，live 每一格都檢查 say 和 todo，start(s) 進來時做什麼，act 主要按鈕 [字, 做什麼]，move 會動的是什麼 }，
+     sum 重點頁：{ t 頁名, say 旁白, p 重點 [標題, 說明], quiz { q, o, a, yes 答對, no 提示 }，好幾題就用陣列 },
      draw(s, p, n) 畫圖：p 是 0 還沒猜、1 動手、2 透視，n 是第幾段；tick(pic, s, t) 只移動圖上的光點，不重畫整張圖 }
    go、lab、sum 都可以省略。有 lab 的課，上面會有分頁可以隨時切換。例子：refr 有 go 和 lab，mirror 有 lab 和 sum。
    先寫好的幾課用簡寫：一支拉桿 c [名稱, 最小, 最大, 間隔, 起始, 單位]、todo、done(v)、r、draw(v, p)。檔案最後的 hookOf 會轉成上面的格式。
@@ -43,14 +44,48 @@ HOOKS.sol = { t: '糖不見了，它跑去哪裡？', q: '把 20 公克的糖放
     for (let i = 0; i < 14; i++) { const x0 = 317 + i % 7 * 11, y0 = 212 - Math.floor(i / 7) * 11, a = i * 2.39996 + .6, r = 23 * Math.sqrt(i + .5), f = Math.max(0, Math.min(1, v / 10 * 1.6 - (13 - i) * .045)); z += C(x0 + (350 + r * Math.cos(a) - x0) * f, y0 + (140 + r * Math.sin(a) - y0) * f, 7, '#fff', '#a9543c', 2.5); }
     return svg(g + P(`M${x + 44} 150L258 110M${x + 44} 180L262 180`, 'none', 2, '#8a93aa', 'stroke-dasharray="5 6"') + C(350, 140, 98, '#d9eef3', K, 4) + z + T(350, 284, '放大示意：藍色是水，白色是糖', 15), '秤上的糖水和放大後的粒子'); } };
 
-/* 3-1 波：球只在原地上下。波從右邊往左走，v 是秒 */
-HOOKS.wave = { t: '丟石頭，能把球推回岸邊嗎？', q: '球掉進池塘裡，手碰不到。你往球的另一邊丟石頭，水波一圈一圈朝岸邊推過來。球會怎麼樣？', o: ['被水波推回岸邊', '留在原地上下晃', '被水波帶得更遠'], a: 1,
-  c: ['石頭落水以後', 0, 10, .25, 0, '秒'], todo: '拉動時間，讓水波走過來。盯著球和紅色虛線。', done: v => v >= 9, r: '水波走過去了，球還在虛線旁邊，只有上上下下。', why: '水波明明一直往岸邊走，走過來的到底是什麼？去實驗盯著紅點看。',
+/* 3-1 波，照 Kuo 2026-12-28 的版本再加波長、週期和下一刻的方向。1 單位 = 1 公分，波速固定 120 公分/秒。
+   石頭落水的地方（SRC）上下動，過去 4 秒的高度記在 past 裡；離它 d 公分的水面，就是 d ÷ 120 秒前的高度，所以波自己會往外傳，改快慢也不會跳動 */
+{ const W = 250, L0 = 118, R0 = 546, SRC = 166, BALL = 346, VW = 120, DT = 1 / 120, ORG = 256, AMP = [9, 16, 23, 30, 37], dots = Array.from({ length: 13 }, (_, i) => 136 + i * 30), OR = '#e8792b', UP = '#ffd23f', DN = '#b9f1ff';
+const w = { past: [], phase: 0, amp: 0, t: 0, last: 0, stones: [], pulses: [], rings: [], next: 0 };
+const reset = () => Object.assign(w, { past: Array(520).fill(0), phase: 0, amp: 0, t: 0, last: 0, stones: [], pulses: [], rings: [], pass: 0, big: 0, slowF: 0, fastF: 0 }); reset();
+const toss = (size, solo = true) => w.stones.push({ at: w.t, size, solo });
+/* 往前走一小段時間 */
+const move = (s, dt) => { for (let n = Math.round(dt / DT); n > 0; n--) { w.t += DT;
+    const before = w.phase; if (s.cont || w.amp > .5) w.phase += s.f * DT; w.amp += ((s.cont ? AMP[s.size - 1] : 0) - w.amp) * DT * 3; if (s.cont && Math.floor(before + s.f * .35) !== Math.floor(w.phase + s.f * .35)) toss(s.size, false);
+    w.stones = w.stones.filter(q => { if (w.t - q.at < .35) return true; w.rings.push({ at: w.t, size: q.size }); if (q.solo) w.pulses.push({ at: w.t, size: q.size }); return false; });
+    let y = -w.amp * Math.sin(2 * Math.PI * w.phase); w.pulses.forEach(q => { const u = w.t - q.at; y -= AMP[q.size - 1] * 1.15 * Math.exp(-(((u - .7) / .42) ** 2)) * Math.sin(2 * Math.PI * u); if (!q.done && u > 2.6) { q.done = 1; w.pass = 1; if (q.size > 3) w.big = 1; } }); w.past.unshift(y); w.past.length = 520; }
+  w.pulses = w.pulses.filter(q => w.t - q.at < 4); w.rings = w.rings.filter(q => w.t - q.at < .7); if (s.cont && w.amp > 5) { if (s.f <= .65) w.slowF = 1; if (s.f >= 1.35) w.fastF = 1; } };
+/* 水面高度，往上是正。ahead 是再過幾秒 */
+const high = (s, x, ahead = 0) => { const d = Math.abs(x - SRC); if (s.still) return AMP[s.size - 1] * Math.sin(2 * Math.PI * (d * s.f / VW - .1 - s.f * ahead)); const k = Math.max(0, (d / VW - ahead) / DT), i = Math.min(518, Math.floor(k)); return w.past[i] + (w.past[i + 1] - w.past[i]) * Math.min(1, k - i); };
+const D = (x, y, t, z = 22, a = 'middle', f = '#fff') => `<text x="${x}" y="${y}" font-size="${z}" text-anchor="${a}" style="fill:${f};stroke:#26304a">${t}</text>`, arrow = (x, y, dy, c, z = 4) => { const e = y - dy, q = Math.sign(dy) * 7; return P(`M${x} ${y}V${e}M${x - 6} ${e + q}L${x} ${e}L${x + 6} ${e + q}`, 'none', z, c); };
+const beach = (y, a = 0) => `<g transform="translate(${BALL},${y}) rotate(${a})">${C(0, 0, 22, '#fff7ec', K, 2.5)}${P('M0 -22A22 22 0 0 1 22 0L0 0Z', '#e86a33', 1.8)}${P('M0 22A22 22 0 0 1 -22 0L0 0Z', '#e86a33', 1.8)}${C(0, 0, 5, '#ffd23f', K, 1.8)}</g>`;
+/* 會動的部分，每一格重畫 */
+const live = s => { let top = ''; for (let x = L0; x <= R0; x += 4) top += `L${x} ${(W - high(s, x)).toFixed(1)}`; const h = high(s, BALL), see = s.mol || s.dir; let g = P(`M${L0} 400${top}V400Z`, SEA, 0, 'none') + P('M' + top.slice(1), 'none', 4, '#fff');
+  if (see) { g += P(`M${ORG} ${W - 46}V${W + 46}`, 'none', 2.5, '#fff', 'stroke-dasharray="4 5"'); dots.forEach(x => { if (x === BALL) return; const y = W - high(s, x), o = x === ORG; if (!s.dir) g += C(x, W + 40 - high(s, x) * .5, 4, '#e2f7ff', 'none').replace('/>', ' opacity=".6"/>'); g += C(x, y, o ? 9 : 6, o ? OR : '#3f8fc4', '#fff', 2); if (s.dir) { const v = (high(s, x, .05) - high(s, x)) / .05; if (Math.abs(v) > 18) g += arrow(x, y - Math.sign(v) * 11, Math.sign(v) * Math.min(40, 14 + Math.abs(v) * .16), K, 7) + arrow(x, y - Math.sign(v) * 11, Math.sign(v) * Math.min(40, 14 + Math.abs(v) * .16), v > 0 ? UP : DN); } }); }
+  g += beach(W - h - 5, (high(s, BALL - 10) - high(s, BALL + 10)) * 1.2);
+  const crest = []; for (let x = SRC + 6; x <= R0 - 6; x += 2) { const y = high(s, x); if (y > 5 && y > high(s, x - 2) && y >= high(s, x + 2)) crest.push([x, y]); }
+  if (s.rul) { const n = crest.length - 1; if ((s.cont || s.still) && n > 0) { const [[a, ya], [b, yb]] = crest, L = VW / s.f, q = W - 74; g += P(`M${a} ${W - ya - 4}V${q - 8}M${b} ${W - yb - 4}V${q - 8}`, 'none', 2, K, 'stroke-dasharray="4 4"') + P(`M${a} ${q}H${b}M${a + 9} ${q - 6}L${a} ${q}L${a + 9} ${q + 6}M${b - 9} ${q - 6}L${b} ${q}L${b - 9} ${q + 6}`, 'none', 3.5, '#c0392b') + T((a + b) / 2, q - 12, Math.abs(b - a - L) < L * .12 ? `波長 ${Math.round(L)} 公分` : '波長正在變', 24); if (ya > 12) g += P(`M${a} ${W}V${W - ya}M${a - 6} ${W}H${a + 6}`, 'none', 4, '#c0392b') + T(a + 10, W + 24, '振幅', 22, 'start'); }
+    g += R(L0 + 4, 350, R0 - L0 - 8, 40, '#26304a', 8) + D((L0 + R0) / 2, 378, `每秒 ${s.f} 次 × 波長 ${Math.round(VW / s.f)} ＝ 波速 ${VW} 公分`, 21); }
+  if (s.arr && crest.length) { const [x] = crest.reduce((a, b) => Math.abs(b[0] - 330) < Math.abs(a[0] - 330) ? b : a), q = 104, d = `M${x - 26} ${q}H${x + 26}M${x + 14} ${q - 10}L${x + 26} ${q}L${x + 14} ${q + 10}`; g += P(d, 'none', 10, K) + P(d, 'none', 6, UP); }
+  w.stones.forEach(q => { const u = (w.t - q.at) / .35; g += C(84 + (SRC - 84) * u, 150 + (W - 150) * u - Math.sin(u * Math.PI) * 44, 4 + q.size * 2.2, '#7f8794', K); });
+  w.rings.forEach(q => { const u = (w.t - q.at) / .7, o = 1 - u; g += `<g opacity="${o}">` + [-1, -.4, .4, 1].map(k => C(SRC + k * (8 + u * 30), W - Math.sin(u * Math.PI) * (16 + q.size * 7), 3.5, '#fff')).join('') + '</g>'; });
+  return g; };
+HOOKS.wave = { t: '水波能把球送到對岸嗎？', q: '你的球掉進池塘，漂在水中間，手碰不到。你想：往水裡丟石頭，做出水波，讓水波把球推到對岸，再走過去撿。水波經過球的時候，球會怎麼動？', o: ['跟著水波漂到對岸', '在原地上下晃', '被推回你這邊'], a: 1,
+  s: { size: 3, f: .8, mol: false, dir: false, rul: false, arr: true, cont: false, still: false }, end: { cont: true, mol: true, rul: true, f: .7 },
+  lab: { t: '水波實驗', intro: '丟一顆石頭。看水波經過的時候，球有沒有離開中間的虛線。', slow: '現在放慢來看。水波一直往對岸傳，球和水分子都在原地上下動。', move: '水波', slowmo: true, live: true, on: [],
+    start: s => { reset(); toss(s.size); }, act: ['丟一顆石頭', s => toss(s.size)], cs: [['size', '石頭大小', 1, 5, 1, '級'], ['f', '連續丟的快慢', .6, 1.4, .1, '次/秒']], tog: [['cont', '連續丟石頭'], ['mol', '水分子透視'], ['dir', '下一刻往哪動'], ['rul', '波長和振幅'], ['arr', '波往哪傳']],
+    say: s => s.dir ? '箭頭是水分子下一刻要動的方向。波往右傳，箭頭卻只有往上和往下，沒有一個往右。' : s.rul && !s.cont ? '波長是一個波峰到下一個波峰。打開「連續丟石頭」，就看得到一個接一個的波峰。' : s.rul ? `每秒丟 ${s.f} 次，波長 ${Math.round(VW / s.f)} 公分。丟得越快，波長越短，波速都一樣。` : s.cont ? `每秒丟 ${s.f} 次，球也每秒上下 ${s.f} 次。上下一次要 ${(1 / s.f).toFixed(1)} 秒，這就是週期。` : s.mol ? '盯著橘色的水分子。水波往對岸走過去，它只在虛線上，上下動。' : w.big ? '石頭變大，球跳得更高，還是沒有往對岸移動。' : w.pass ? '水波走過去了，球還在虛線上。換大一點的石頭，推得動嗎？' : '看水波經過的時候，球有沒有離開中間的虛線。',
+    todo: [['丟一顆石頭，看水波經過後，球還在不在虛線上', () => w.pass], ['石頭調到 4 級以上再丟，看推不推得動球', () => w.big], ['打開「連續丟石頭」和「波長和振幅」，從最慢拉到最快，看波長怎麼變', s => s.rul && w.slowF && w.fastF], ['打開「下一刻往哪動」，找找看有沒有往右的箭頭', s => s.dir]] },
+  sum: { t: '重點與會考題', say: '波傳出去的是能量，不是水。石頭再大，也推不走漂在水上的球。', p: [['傳能量，不傳介質', '水波往對岸傳，球得到能量就跳起來。水和球都留在原地附近，沒有跟著波走。'], ['水面上下動，波往旁邊傳', '振動的方向和波前進的方向互相垂直，這種波叫橫波。（真的水分子會繞小圈圈，國中先當成上下動。）'], ['三件事，各有各的原因', '石頭大，振幅就大。丟得快，頻率就高、波長就短。波速看的是水，和石頭大小、丟得快慢都沒有關係。']],
+    quiz: [{ q: '繩子上的波正在往右傳。紅點現在剛好在中間的高度，左邊有一個波峰正要過來。下一刻，紅點往哪裡動？', o: ['往右', '往左', '往上', '往下'], a: 2, yes: '答對了。波峰快到了，紅點會先往上，再回到中間。它不會跟著波往右走。', no: '再想想。剛才的水分子有往左或往右嗎？左邊過來的是波峰，不是波谷。' },
+      { q: '在同一個池塘，把小石頭換成大石頭，丟的快慢不變。哪一個會變大？', o: ['波前進的速度', '球上下跳的高度', '球往對岸移動的距離', '兩個波峰的距離'], a: 1, yes: '答對了。大石頭給的能量多，振幅變大。水沒有換，波速不變；快慢沒有變，波長也不變。', no: '再想想。回到實驗，只拉「石頭大小」，看看哪一個有變。' }] },
+  why: '水波一直往對岸走，走過去的到底是什麼？去實驗盯著紅點看。',
   key: '波往前傳的是能量，水只在原地附近振動，所以球也跟著上下動，不會被波送走。真的池塘裡球會慢慢漂，主要是風和水流推的。',
-  draw: (v, p) => { const W = 176, front = 420 - v * 52, y = x => x < front || !v ? 0 : 13 * Math.sin((x - front) / 13) * Math.min(1, (x - front) / 26), bx = 250; let d = `M92 300V${W}`; for (let x = 92; x <= 480; x += 4) d += `L${x} ${(W - y(x)).toFixed(1)}`;
-    const by = W - y(bx);
-    return svg(R(0, 0, 480, 300, SKY) + P('M80 176Q190 92 290 140Q390 86 480 150V180H80Z', '#9cc3a0', 0, 'none') + P(d + 'L480 300Z', SEA, 0, 'none') + P(d.replace(/^M92 300V/, 'M92 '), 'none', 3, '#fff') + P('M0 170H98L90 300H0Z', '#8a7550', 0, 'none') + R(0, 164, 100, 12, '#6f9f5c') + kid(62, 166, '#4f86b8', .66) + cat(22, 166) + (p ? P(`M${bx} 96V262`, 'none', 2.5, '#c0392b', 'stroke-dasharray="7 6"') : '') + C(bx, by - 6, 17, '#f2efe6', K, 2.5) + P(`M${bx - 16} ${by - 10}Q${bx} ${by + 2} ${bx + 16} ${by - 10}M${bx} ${by - 23}V${by + 11}`, 'none', 2, '#d8694f')
-      + (p && v ? P(`M${Math.max(120, front) + 60} 226H${Math.max(120, front) + 6}M${Math.max(120, front) + 16} 218L${Math.max(120, front) + 6} 226L${Math.max(120, front) + 16} 234`, 'none', 4, '#fff') + T(Math.min(440, Math.max(120, front) + 34), 256, '波往岸邊走', 16) : P('M424 60Q440 78 424 108', 'none', 2, K, 'stroke-dasharray="4 5"') + C(424, 122, 10, '#77807f', K)), '球浮在池塘上，水波朝岸邊前進'); } };
+  draw: (s, p) => { const g = R(0, 0, 640, 300, SKY) + P('M70 310V250Q180 120 310 185Q440 85 590 250V310Z', '#9cc3a0', 0, 'none') + P('M100 310V262Q340 150 450 205Q520 175 600 250V310Z', '#76a883', 0, 'none') + R(L0 - 10, W + 40, R0 - L0 + 20, 120, '#4b9dac'), bank = P('M0 206H124L118 400H0Z', '#8a7550', 0, 'none') + R(0, 200, 126, 14, '#6f9f5c') + P('M540 206H640V400H546Z', '#8a7550', 0, 'none') + R(538, 200, 102, 14, '#6f9f5c') + kid(58, 206, '#4f86b8', 160 / 208) + cat(596, 206) + T(594, 250, '對岸', 24), line = P(`M${BALL} 122V336`, 'none', 2.5, '#fff', 'stroke-dasharray="7 6"');
+    if (!p) return svg(g + P(`M${L0} 400V${W}H${R0}V400Z`, SEA, 0, 'none') + P(`M${L0} ${W}H${R0}`, 'none', 4, '#fff') + bank + C(86, 150, 10, '#7f8794', K) + beach(W - 5) + P('M384 214Q450 170 516 206M500 208L517 207L513 190', 'none', 4, '#c0392b', 'stroke-dasharray="9 7"') + P(`M178 ${W - 28}H262M250 ${W - 37}L262 ${W - 28}L250 ${W - 19}`, 'none', 4, '#fff') + T(220, W - 44, '水波', 24) + T(336, 92, '球會漂到對岸嗎？', 30), '球漂在池塘中間，一個人在左邊的岸上準備丟石頭，對岸有一隻貓', 640, 400);
+    return svg(g + line + `<g class="live">${live({ ...s, still: s.still || w.t === 0 && s.cont })}</g>` + bank + C(86, 150, 4 + s.size * 2.2, '#7f8794', K) + R(130, 8, 502, 38, '#26304a', 8) + D(381, 35, '水波往對岸傳，球往對岸移動 0 公分', 23), '水波經過漂在池塘中間的球，球在原地上下動', 640, 400); },
+  tick: (pic, s, t) => { const dt = t - w.last; w.last = t; if (dt > 0) move(s, dt); pic.querySelector('.live').innerHTML = live(s); } }; }
 
 /* 3-2 聲速：雷聲從右邊走到左邊，每秒約 340 公尺 */
 HOOKS.echo = { t: '數三秒才打雷，閃電離你多遠？', q: '閃電亮了。你開始數：一秒、兩秒、三秒，雷聲才傳到。閃電離你多遠？', o: ['大約 100 公尺', '大約 1 公里', '大約 30 公里'], a: 1,
