@@ -30,5 +30,6 @@ const C = (hint, ...groups) => { const mk = (g, i, w) => opt(`下面哪一個${g
   const gen = () => { const g = R(0, groups.length - 1); return mk(g, R(0, groups[g][1].length - 1), shuf(oth(g)).slice(0, 3)); }; gen.first = () => mk(0, 0, oth(0).slice(0, 3)); return gen; };
 /* def：代號、名稱、前一步、秒數、是不是進階、出題器、教練的開場、教學題的白板（q 可以指定教學題） */
 const def = (id, name, pre, sec, adv, gen, say, T = {}) => { SK[id] = { id, name, pre, sec, adv, gen }; const { q, ...o } = T; TEACH[id] = { ...(q || (gen.first || gen)()), say, ...o }; };
-const lesson = (ch, id, title, note, lab, base, adv) => LESSONS.push({ bk: '2a', ch, at: '2a/' + ch, id, title, note, lab, base, adv });
+/* ch 寫 '3-1' 是二上，寫 '2b/1-1' 是二下 */
+const lesson = (c, id, title, note, lab, base, adv) => { const at = c.includes('/') ? c : '2a/' + c; LESSONS.push({ bk: bkOf(at), ch: secOf(at), at, id, title, note, lab, base, adv }); };
 const make = (id, seen = []) => { let q, n = 0; do { q = SK[id].gen(); q.u = q.p + '|' + q.show; } while (seen.includes(q.u) && ++n < 20); return { ...q, sk: id }; };
