@@ -1,13 +1,11 @@
-/* 懸念開場，三段式：下注（先猜）→ 動手（拉出結果）→ 透視（在同一個畫面接到考卷上的圖）。流程在 app.js 的 hook()，新增一課只要在這裡加一筆。
-   HOOKS[課的代號] = { t 標題, q 懸念和問題, o 選項, a 正解是第幾個, s 起始狀態, end 過關時謎底圖的狀態,
-     go 動手，可以有好幾段：[{ do 指示, c 拉桿 [狀態代號, 名稱, 最小, 最大, 間隔, 單位], set 進這一段時改哪些狀態, done(s) 算看到結果, r 結果, ask 帶到下一段的問題, next 按鈕的字 }],
-     free 看完透視後，自己再拉一次時的說明（可以不寫，那時所有拉桿會一起出現），
-     xt 透視的名稱, xs 透視時的狀態, x 透視的每一步：[{ say 說明, c 可以再給一支拉桿 }], why 留給實驗的懸念, key 過關後的謎底,
-     draw(s, p, n) 畫圖：p 是 0 還沒猜、1 動手、2 透視，n 是第幾段或第幾步 }
-   要讓學生自由操作的課，不寫 go 和 x，改寫 lab 和 sum（例子是 mirror），畫面分成先猜、實驗、重點三頁，可以隨時切換：
-     lab { t 頁名, intro 旁白, cs 拉桿, tog 開關 [狀態代號, 名稱], on 重播時要打開的開關, len 動畫一圈幾秒, slow 重播的旁白, say(s) 看到什麼, todo 任務 [說明, 做到了沒] }，
-     sum { t 頁名, say 旁白, p 重點 [標題, 說明], quiz { q, o, a, yes 答對, no 提示 } }，tick(pic, s, t) 只移動圖上的光點，不重畫整張圖。
-   先寫好的幾課用簡寫：一支拉桿 c [名稱, 最小, 最大, 間隔, 起始, 單位]、todo、done(v)、r、xask、x 只有文字、draw(v, p)。檔案最後的 hookOf 會轉成上面的格式。
+/* 懸念開場，三段式：下注（先猜）→ 動手（拉出結果）→ 透視（在同一個畫面接到考卷上的圖，光點會跑）。流程在 app.js 的 hook()，新增一課只要在這裡加一筆。
+   HOOKS[課的代號] = { t 標題, q 懸念和問題, o 選項, a 正解是第幾個, s 起始狀態, end 過關時謎底圖的狀態, why 留給實驗的懸念, key 過關後的謎底,
+     go 動手，可以有好幾段：[{ t 頁名, do 指示, c 拉桿 [狀態代號, 名稱, 最小, 最大, 間隔, 單位], auto 自動拉到底的按鈕（可以不寫）, set 進這一段時改哪些狀態, done(s) 算看到結果, r 結果, ask 帶到下一段的問題, next 按鈕的字 }],
+     lab 透視或自由實驗，光點一直跑：{ t 頁名, intro 旁白, cs 拉桿, tog 開關 [狀態代號, 名稱], on 重播時要打開的開關, len 動畫一圈幾秒, slow 重播的旁白, say(s) 看到什麼, todo 任務 [說明, 做到了沒], steps 分步 [名稱, 從第幾秒開始, 說明] }，有 steps 就不用 say，
+     sum 重點頁：{ t 頁名, say 旁白, p 重點 [標題, 說明], quiz { q, o, a, yes 答對, no 提示 } },
+     draw(s, p, n) 畫圖：p 是 0 還沒猜、1 動手、2 透視，n 是第幾段；tick(pic, s, t) 只移動圖上的光點，不重畫整張圖 }
+   go、lab、sum 都可以省略。有 lab 的課，上面會有分頁可以隨時切換。例子：refr 有 go 和 lab，mirror 有 lab 和 sum。
+   先寫好的幾課用簡寫：一支拉桿 c [名稱, 最小, 最大, 間隔, 起始, 單位]、todo、done(v)、r、draw(v, p)。檔案最後的 hookOf 會轉成上面的格式。
    猜完之前，圖上不能露出答案。旁白在 audio/，由網站的 tools/voice.py 照 hookLines 產生，改了字重跑就好。 */
 const HOOKS = {};
 {
@@ -18,8 +16,8 @@ const C = (x, y, r, f, s = 'none', w = 2) => `<circle cx="${x}" cy="${y}" r="${r
 const R = (x, y, w, h, f, r = 0, s = 'none', sw = 2.5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" stroke="${s}" stroke-width="${sw}"/>`;
 const svg = (b, alt, w = 480, h = 300) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${alt}"><defs><linearGradient id="hk-s" x2="0" y2="1"><stop stop-color="#bfe0ee"/><stop offset="1" stop-color="#f3f4df"/></linearGradient><linearGradient id="hk-w" x2="0" y2="1"><stop stop-color="#8fd0d3"/><stop offset="1" stop-color="#3f93a5"/></linearGradient></defs>${b}</svg>`;
 const SKY = 'url(#hk-s)', SEA = 'url(#hk-w)', WALL = '#f4ead8', WOOD = '#c79a66', rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-/* 站著的人，腳底在 (x, y)，原始高度 208 */
-const kid = (x, y, c = '#4f86b8', k = 1, f = 1, o = 1, front) => `<g transform="translate(${x},${y}) scale(${k * f},${k})" opacity="${o}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M-15 -104L-17 -6H-3L-1 -92L3 -6H17L15 -104Z" fill="#f0c49c"/><path d="M-19 -8H-1V0H-19ZM1 -8H22V0H1Z" fill="#fff"/><path d="M-15 -112L-18 -66H-2L0 -84L2 -66H18L15 -112Z" fill="#3e5b8c"/>${['', ' transform="scale(-1,1)"'].map(t => `<g fill="#f0c49c"${t}><path d="M22 -124L25 -94H33L32 -124Z"/><path d="M24 -96L20 -89Q20 -86 24 -88Q24 -79 30 -79Q36 -80 34 -96Z"/></g>`).join('')}<path d="M-19 -160L-32 -118L-24 -114L-18 -136V-104H18V-136L24 -114L32 -118L19 -160Q0 -170 -19 -160Z" fill="${c}"/><rect x="-6" y="-172" width="12" height="12" fill="#f0c49c"/><circle cy="-188" r="19" fill="#f0c49c"/><path d="M-20 -186Q-22 -212 2 -210Q21 -208 19 -192Q8 -192 4 -201Q-4 -192 -12 -192L-13 -182Z" fill="#33291f"/>${front ? `<g fill="${K}" stroke="none"><circle cx="-7" cy="-184" r="2.2"/><circle cx="7" cy="-184" r="2.2"/></g><path d="M-5 -176Q0 -172 5 -176" fill="none"/>` : `<circle cx="9" cy="-186" r="2.2" fill="${K}" stroke="none"/><path d="M5 -177Q10 -174 14 -178" fill="none"/>`}</g>`;
+/* 人，腳底在 (x, y)，原始高度 208。front 是正面，sw 是走路時兩腿張開的角度 */
+const kid = (x, y, c = '#4f86b8', k = 1, f = 1, o = 1, front, sw = 0) => `<g transform="translate(${x},${y}) scale(${k * f},${k})" opacity="${o}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">${sw ? [[-8, 'M-15 -104L-17 -6H-3L-1 -104Z', 'M-19 -8H1V0H-19Z', 'M-15 -112L-18 -66H-2L2 -112Z'], [8, 'M15 -104L17 -6H3L1 -104Z', 'M1 -8H22V0H1Z', 'M15 -112L18 -66H2L-2 -112Z']].map(([h, leg, shoe, pants], i) => `<g transform="translate(0,${104 * (1 - Math.cos(sw * Math.PI / 180))}) rotate(${i ? -sw : sw} ${h} -104)"><path d="${leg}" fill="#f0c49c"/><path d="${shoe}" fill="#fff"/><path d="${pants}" fill="#3e5b8c"/></g>`).join('') : `<path d="M-15 -104L-17 -6H-3L-1 -92L3 -6H17L15 -104Z" fill="#f0c49c"/><path d="M-19 -8H-1V0H-19ZM1 -8H22V0H1Z" fill="#fff"/><path d="M-15 -112L-18 -66H-2L0 -84L2 -66H18L15 -112Z" fill="#3e5b8c"/>`}${['', ' transform="scale(-1,1)"'].map(t => `<g fill="#f0c49c"${t}><path d="M22 -124L25 -94H33L32 -124Z"/><path d="M24 -96L20 -89Q20 -86 24 -88Q24 -79 30 -79Q36 -80 34 -96Z"/></g>`).join('')}<path d="M-19 -160L-32 -118L-24 -114L-18 -136V-104H18V-136L24 -114L32 -118L19 -160Q0 -170 -19 -160Z" fill="${c}"/><rect x="-6" y="-172" width="12" height="12" fill="#f0c49c"/><circle cy="-188" r="19" fill="#f0c49c"/><path d="M-20 -186Q-22 -212 2 -210Q21 -208 19 -192Q8 -192 4 -201Q-4 -192 -12 -192L-13 -182Z" fill="#33291f"/>${front ? `<g fill="${K}" stroke="none"><circle cx="-7" cy="-184" r="2.2"/><circle cx="7" cy="-184" r="2.2"/></g><path d="M-5 -176Q0 -172 5 -176" fill="none"/>` : `<circle cx="9" cy="-186" r="2.2" fill="${K}" stroke="none"/><path d="M5 -177Q10 -174 14 -178" fill="none"/>`}</g>`;
 const cat = (x, y) => `<g transform="translate(${x - 28},${y - 48})">${P('M12 48Q8 22 28 22T46 48Z', '#dcb482')}${P('M12 8L13 -10L25 -2ZM44 8L43 -10L31 -2Z', '#cfa06a', 2)}<ellipse cx="28" cy="13" rx="18" ry="15" fill="#dcb482" stroke="${K}" stroke-width="2.5"/><ellipse cx="28" cy="19" rx="9" ry="6" fill="#fff3df"/>${C(21, 11, 2.4, K)}${C(35, 11, 2.4, K)}<path d="M26 16H30L28 18.5Z" fill="#c5604f"/></g>`;
 const flame = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M0 0C-15 -9 -9 -25 0 -42C9 -25 15 -9 0 0Z" fill="#e8873a"/><path d="M0 -2C-7 -8 -4 -16 0 -24C4 -16 7 -8 0 -2Z" fill="#f7d774"/></g>`;
 
@@ -97,31 +95,49 @@ HOOKS.mirror = { t: '照全身，鏡子要多大？', q: '你身高 160 公分�
     [['p1', y(160), HI], ['p2', G, LO]].forEach(([q, from, hit]) => { const p = $(q), end = q === 'p1' ? y(160) : G, [px, py, o] = !n ? [mix(e, M), mix(from, hit), 1] : !ok ? [M, hit, n < 2 ? 1 - u : 0] : n < 2 ? [mix(M, e), mix(hit, EY), 1] : [mix(M, E), mix(hit, end), s.vir ? .8 * (1 - Math.max(0, u - .85) / .15) : 0]; p.setAttribute('transform', `translate(${px},${py})`); p.setAttribute('opacity', o); p.setAttribute('visibility', 'visible'); });
     if (!s.vir) return; $('sweep').setAttribute('width', n < 2 ? 0 : (X + 45 - M) * u); $('im').setAttribute('opacity', u < 1 ? 1 : .82 + .18 * Math.cos((t - 4.1) * 5)); if (ok) [['e1', HI, y(160)], ['e2', LO, G]].forEach(([q, a, b]) => $(q).setAttribute('d', n < 2 ? `M${M} ${a}` : `M${M} ${a}L${mix(M, E)} ${mix(a, b)}`)); } }; }
 
-/* 4-3 折射：水底看起來的位置照折射定律算（n = 1.333，水深 80 公分，眼睛離水面 150 公分，1 公分 = 1.3 單位） */
-{ const S = 1.3, W = 225, EX = 112, H = 150, N = 1.333, rad = Math.PI / 180, X0 = 400, D = 80, B = W + D * S;
-const look = a => { const tw = Math.tan(Math.asin(Math.sin(a * rad) / N)), ta = Math.tan(a * rad); return { x: EX + S * (H * ta + D * tw), d: a < .1 ? D / N : D * tw / ta }; };
-const seen = x => { let lo = 0, hi = 75; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; look(m).x < x ? lo = m : hi = m; } return look(lo).d; };
-let line = ''; for (let x = EX; x <= 650; x += 6) line += `L${x} ${(W + S * seen(x)).toFixed(1)}`; const near = seen(X0);
-const stone = f => [160, 215, 268, 480, 545, 610].map((x, i) => `<ellipse cx="${x}" cy="${f(x) + 3}" rx="${13 + i % 3 * 6}" ry="${6 + i % 2 * 3}" fill="${['#8c8f86', '#a59b86', '#77807f'][i % 3]}" stroke="#4c554f" stroke-width="1.5"/>`).join('');
-const SX = 330, stoneD = seen(SX), hit = (() => { let lo = 0, hi = 75; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; look(m).x < SX ? lo = m : hi = m; } return EX + S * H * Math.tan(lo * rad); })();
-const pebble = (y, o = 1) => `<ellipse cx="${SX}" cy="${y - 5}" rx="19" ry="11" fill="#e08a3c" stroke="${K}" stroke-width="2.5" opacity="${o}"/>`;
+/* 4-3 折射，光點動畫照 Kuo 2026-12-28 的版本。水底看起來的位置照折射定律算（n = 1.333，溪中間水深 80 公分，眼睛離水面 150 公分，1 公分 = 1.3 單位）。
+   狀態 v 是從岸邊往前走幾公分，水底從岸邊斜斜往下，走到 156 公分左右變平 */
+{ const S = 1.3, W = 225, EX = 112, H = 150, N = 1.333, rad = Math.PI / 180, X0 = 103, D = 80, B = W + D * S, EY = W - H * S, SX = 330, SUN = '#ffd97a', IMG = '#ffab9b';
+const deep = x => { const u = Math.min(1, Math.max(0, (x - 118) / 188)); return D * u * u * (3 - 2 * u); }, bed = x => W + S * deep(x);
+/* 眼睛往下看的角度 a 和水深 d，決定看到水底哪一點，還有那一點看起來多深 */
+const look = (a, d) => { const tw = Math.tan(Math.asin(Math.sin(a * rad) / N)), ta = Math.tan(a * rad); return { x: EX + S * (H * ta + d * tw), d: a < .1 ? d / N : d * tw / ta }; };
+const aim = (x, d) => { let lo = 0, hi = 75; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; look(m, d).x < x ? lo = m : hi = m; } return lo; }, seen = x => W + S * look(aim(x, deep(x)), deep(x)).d;
+const curve = f => { let o = ''; for (let x = 118; x <= 646; x += 6) o += `L${x} ${f(x).toFixed(1)}`; return o; }, real = curve(bed), fake = curve(seen), VY = seen(SX), HIT = EX + S * H * Math.tan(aim(SX, D) * rad), MID = X0 + 240 * S;
+const stone = f => [175, 228, 275, 480, 545, 610].map((x, i) => `<ellipse cx="${x}" cy="${f(x) + 3}" rx="${13 + i % 3 * 6}" ry="${6 + i % 2 * 3}" fill="${['#8c8f86', '#a59b86', '#77807f'][i % 3]}" stroke="#4c554f" stroke-width="1.5"/>`).join('');
+const pebble = (y, x = '') => `<ellipse cx="${SX}" cy="${y - 5}" rx="19" ry="11" fill="#e08a3c" stroke="${K}" stroke-width="2.5" ${x}/>`, sand = c => P(`M112 400V${W}${c}V400Z`, '#b9a27a', 0, 'none');
+const L = (x, y, t, z = 22, c = '', a = 'start') => `<text class="${c}" x="${x}" y="${y}" font-size="${z}" text-anchor="${a}" style="fill:#fff;stroke:#26304a">${t}</text>`, spot = (c, f) => `<g class="${c}" visibility="hidden">${C(0, 0, 10, f).replace('/>', ' opacity=".28"/>')}${C(0, 0, 4.5, '#fff', f, 2)}</g>`;
+const cap = ['① 石頭的光，從水底射向水面', '② 光離開水面就轉彎，偏離法線', '③ 大腦往回直直找，看到虛像'];
 HOOKS.refr = { t: '溪水看起來很淺，真的嗎？', q: '夏天的溪邊，水很清，一眼就看到底，看起來只到膝蓋。真的走下去，水會到哪裡？', o: ['還不到膝蓋', '剛好到膝蓋', '到大腿根'], a: 2,
-  c: ['往下踩', 0, 80, 5, 0, '公分'], todo: '換你走下水。慢慢往下踩，看腳會不會停在剛才看到的水底。', done: v => v >= 80, r: '踩到底是 80 公分，水到大腿根，比看起來深多了。', why: '光為什麼在水面會轉彎？什麼時候又完全不轉彎？去實驗找出來。',
-  /* 光線透視：在同一個畫面上，一步一步畫出考卷上的成像圖。畫圖時 p 是 2，v 是第幾步 */
-  xask: '眼睛是怎麼被騙的？回到岸上，打開光線透視看看。', x: ['石頭的光從水底出發。一離開水面就轉彎，偏離法線，再進到你的眼睛。', '可是大腦以為光只會走直線，所以順著進到眼睛的光，直直往回找。', '找到的地方比較高，那是石頭的虛像，真正的石頭在更下面。大腦把石頭看高了，水就變淺了。'],
+  s: { v: 0, nor: true, vir: true }, end: {},
+  go: [{ id: 'r', t: '走下水', do: '換你走下水。慢慢往前走，看水會淹到哪裡。', c: ['v', '往前走', 0, 240, 5, '公分'], auto: '自動走過去', done: s => s.v >= 240, r: '走到溪中間，水深 80 公分，水到大腿根，比看起來深多了。', ask: '眼睛是怎麼被騙的？回到岸上，打開光線透視看看。', next: '打開光線透視' }],
+  lab: { t: '光線透視', intro: '看金色的光點。它從石頭出發，在水面轉彎，再進到你的眼睛。', cs: [], tog: [['nor', '法線'], ['vir', '虛像與延長線']], on: ['vir'], len: 6.6, todo: [],
+    slow: '石頭的光從水底出發，一離開水面就轉彎，偏離法線，再進到你的眼睛。可是大腦以為光只會走直線，所以直直往回找，看到比較高的虛像，水就變淺了。',
+    steps: [['水中出發', 0, '石頭的光從水底出發，射向水面。光在水裡走得比較慢。'], ['水面轉彎', 1.6, '光一離開水面，進到空氣就變快，同時轉彎，偏離法線，再進到你的眼睛。'], ['看到虛像', 2.8, '可是大腦以為光只會走直線，所以直直往回找。找到的地方比較高，那是石頭的虛像，水就變淺了。']] },
+  why: '光為什麼在水面會轉彎？什麼時候又完全不轉彎？去實驗找出來。',
   key: '光從水進到空氣會偏離法線，大腦卻以為光走直線，所以看到的是比較高的虛像，水就變淺了。去溪邊或水池，千萬別用眼睛判斷深淺。',
-  draw: (v, p) => { const real = p === 2 || p && v > near, foot = W + v * S, ey = W - H * S, vy = W + S * stoneD;
-    let g = R(0, 0, 640, 230, SKY) + P('M130 225Q220 96 330 160Q430 70 640 150V225Z', '#9cc3a0', 0, 'none') + P('M250 225Q380 150 470 186Q560 150 640 190V225Z', '#76a883', 0, 'none') + R(100, W, 540, 175, SEA) + (real ? R(100, B, 540, 400 - B, '#b9a27a') + stone(() => B) + pebble(B) : P(`M100 400${line}V400Z`, '#b9a27a', 0, 'none') + stone(x => W + S * seen(x)) + pebble(vy));
-    if (p === 1) g += kid(X0, foot, '#4f86b8', 1, -1) + `<rect x="${X0 - 40}" y="${W}" width="80" height="${v * S}" fill="#58aab5" opacity=".42"/>`;
-    if (real) g += P('M' + line.slice(1), 'none', 4, '#fff', `stroke-dasharray="4 8" opacity="${p === 2 ? .75 : 1}"`);
-    g += P(`M100 ${W}H640`, 'none', 4, '#fff') + P('M0 222H126L118 400H0Z', '#8a7550', 0, 'none') + R(0, 218, 128, 14, '#6f9f5c') + cat(42, 222) + (p === 1 ? '' : kid(EX - 9, 220));
-    if (!p) { const y = W + S * near; g += P(`M${X0} ${W + 5}V${y - 4}M${X0 - 9} ${W + 5}H${X0 + 9}M${X0 - 9} ${y - 4}H${X0 + 9}`, 'none', 4) + T(X0 + 16, (W + y) / 2 + 8, '看起來只到膝蓋', 24, 'start'); }
-    if (p === 1 && real) g += T(236, 388, '白色虛線：剛才看到的水底', 22) + T(X0 + 34, 388, v >= D ? '踩到底了' : '腳還沒踩到底！', 24, 'start');
-    if (p === 2) { const t = (a, b, x, y, q) => { const n = Math.hypot(a - x, b - y), mx = x + (a - x) * q, my = y + (b - y) * q, ux = (a - x) / n, uy = (b - y) / n; return P(`M${mx - 9 * ux - 8 * uy} ${my - 9 * uy + 8 * ux}L${mx + 7 * ux} ${my + 7 * uy}L${mx - 9 * ux + 8 * uy} ${my - 9 * uy - 8 * ux}`, 'none', 5, '#ffd23f'); };
-      g += P(`M${hit} ${W - 74}V${W + 88}`, 'none', 2.5, K, 'stroke-dasharray="6 6"') + T(hit + 8, W - 58, '法線', 22, 'start') + P(`M${SX} ${B - 6}L${hit} ${W}L${EX} ${ey}`, 'none', 9, K) + P(`M${SX} ${B - 6}L${hit} ${W}L${EX} ${ey}`, 'none', 5, '#ffd23f') + t(hit, W, SX, B - 6, .55) + t(EX, ey, hit, W, .45) + T(SX + 28, B + 24, '真正的石頭', 24, 'start');
-      if (v > 1) g += P(`M${hit} ${W}L${SX} ${vy - 5}`, 'none', 9, '#fff') + P(`M${hit} ${W}L${SX} ${vy - 5}`, 'none', 4.5, '#c0392b', 'stroke-dasharray="8 8"');
-      if (v > 2) g += pebble(vy, .6) + T(SX + 28, vy + 4, '看到的石頭（虛像）', 24, 'start'); else if (v > 1) g += T(SX + 28, vy + 4, '大腦往這裡找', 24, 'start'); }
-    return svg(g, p === 2 ? '石頭的光在水面偏離法線進入眼睛，往回延長的虛線指向比較高的虛像' : p ? '一個人走進溪水，往下踩' : '一個人站在溪邊看水底', 640, 400); } }; }
+  draw: (s, p) => { const walk = p === 1 && s.v > 0, x = X0 + s.v * S, foot = x < 118 ? 220 : Math.max(220, bed(x)), wet = deep(x), bare = !p || p === 1 && !walk;
+    let g = R(0, 0, 640, 230, SKY) + P('M130 225Q220 96 330 160Q430 70 640 150V225Z', '#9cc3a0', 0, 'none') + P('M250 225Q380 150 470 186Q560 150 640 190V225Z', '#76a883', 0, 'none') + R(100, W, 540, 175, SEA) + (bare ? sand(fake) + stone(seen) + pebble(VY) : sand(real) + stone(bed) + pebble(B));
+    const bank = P('M0 222H126L118 400H0Z', '#8a7550', 0, 'none') + R(0, 218, 128, 14, '#6f9f5c') + cat(42, 222);
+    if (p === 2) g += bank + R(0, 0, 640, 400, '#1f2a44').replace('/>', ' opacity=".52"/>') + pebble(B) + P('M' + fake.slice(1), 'none', 2.5, '#fff', 'stroke-dasharray="3 8" opacity=".55"') + P(`M126 ${W}H640`, 'none', 2.5, '#d8eef2') + kid(X0, 220);
+    else { g += bank + kid(x, foot, '#4f86b8', 1, 1, 1, 0, walk ? 17 * Math.sin(s.v / 40 * Math.PI) : 0);
+      /* 整片水蓋在人的前面，水面下的身體自然變淡，不會有方框 */
+      if (walk) g += P(`M118 ${W}${real}V${W}Z`, '#58b0bb', 0, 'none', 'opacity=".4"') + P('M' + fake.slice(1), 'none', 3.5, '#fff', 'stroke-dasharray="4 8"');
+      g += P(`M126 ${W}H640`, 'none', 4, '#fff'); if (wet > 3) { const w = 24 + 5 * Math.abs(Math.cos(s.v / 40 * Math.PI)); g += `<g fill="none" stroke="#fff"><ellipse cx="${x}" cy="${W}" rx="${w}" ry="4.5" stroke-width="2.5"/><ellipse cx="${x}" cy="${W}" rx="${w + 16}" ry="7.5" stroke-width="2" opacity=".55"/></g>`; } }
+    const gauge = (gx, y) => P(`M${gx} ${W + 5}V${y - 3}M${gx - 9} ${W + 5}H${gx + 9}M${gx - 9} ${y - 3}H${gx + 9}`, 'none', 4);
+    if (!p) g += gauge(400, seen(400)) + T(416, (W + seen(400)) / 2 + 10, '看起來只到膝蓋', 24, 'start');
+    if (walk) g += (wet > 12 ? gauge(x + 54, foot) + T(x + 68, (W + foot) / 2 + 18, `水深 ${Math.round(wet)} 公分`, 24, 'start') : '') + T(380, 388, '白色虛線：剛才看到的水底', 24);
+    if (p === 2) { const seg = (a, b, c, d, f, w, z = '') => P(`M${a} ${b}L${c} ${d}`, 'none', w, f, z);
+      if (s.nor) g += seg(HIT, W - 74, HIT, W + 84, '#fff', 2, 'stroke-dasharray="6 6" opacity=".8"') + L(HIT + 10, W - 52, '法線');
+      g += seg(SX, B - 6, HIT, W, SUN, 2.5, 'opacity=".75"') + seg(HIT, W, EX, EY, SUN, 2.5, 'opacity=".75"') + L(SX + 28, B + 22, '真正的石頭');
+      if (s.vir) g += seg(HIT, W, SX, VY - 5, IMG, 2.5, 'class="ext" stroke-dasharray="7 7"') + pebble(VY, 'class="img" opacity=".75"') + L(SX + 28, VY + 4, '看到的石頭（虛像）', 22, 'img');
+      g += C(HIT, W, 5, 'none', SUN, 2).replace('/>', ' class="ring" opacity="0"/>') + spot('p1', SUN) + spot('p2', IMG) + R(150, 8, 482, 38, '#26304a', 8) + L(164, 35, cap[2], 23, 'cap'); }
+    return svg(g, p === 2 ? '石頭的光在水面偏離法線進入眼睛，往回延長的虛線指向比較高的虛像' : walk ? `一個人從岸邊走進溪水，水深 ${Math.round(wet)} 公分` : '一個人站在溪邊看水底', 640, 400); },
+  /* 一圈 6.6 秒：水裡慢慢走到水面，轉彎後變快進到眼睛，虛線往回長，虛像再慢慢浮現 */
+  tick: (pic, s, t) => { const $ = c => pic.querySelector('.' + c), n = t < 1.6 ? 0 : t < 2.8 ? 1 : 2, mix = (a, b, u) => a + (b - a) * u, put = (e, x, y, o) => { e.setAttribute('transform', `translate(${x},${y})`); e.setAttribute('opacity', o); e.setAttribute('visibility', 'visible'); }, c = n > 1 && !s.vir ? '③ 打開「虛像與延長線」看看' : cap[n]; if ($('cap').textContent !== c) $('cap').textContent = c;
+    const u = n ? Math.min(1, (t - 1.6) / 1.2) : t / 1.6, ring = Math.min(1, Math.max(0, (t - 1.6) / .7)); n ? put($('p1'), mix(HIT, EX, u), mix(W, EY, u), n > 1 ? 0 : Math.min(1, (1 - u) * 6)) : put($('p1'), mix(SX, HIT, u), mix(B - 6, W, u), 1);
+    $('ring').setAttribute('r', 5 + ring * 16); $('ring').setAttribute('opacity', ring && ring < 1 ? .6 * (1 - ring) : 0); if (!s.vir) return;
+    const e = Math.min(1, Math.max(0, (t - 2.8) / 1.5)), x = mix(HIT, SX, e), y = mix(W, VY - 5, e), show = Math.min(1, Math.max(0, (t - 4) / .9)); $('ext').setAttribute('d', `M${HIT} ${W}L${x} ${y}`); put($('p2'), x, y, e > 0 && e < 1 ? .9 : 0);
+    pic.querySelectorAll('.img').forEach((q, i) => q.setAttribute('opacity', i ? show : show < 1 ? show * .85 : .7 + .15 * Math.cos((t - 4.9) * 5))); } }; }
 
 /* 5-3 沸騰：火力只改變氣泡和水蒸氣，不改變溫度 */
 HOOKS.melt = { t: '水滾了再開大火，麵會更快熟嗎？', q: '水已經滾了，麵還在鍋子裡煮。把火開到最大，水會變得更燙嗎？', o: ['會，火越大，水越燙', '會，但只高一點點', '不會，水還是一樣燙'], a: 2,
@@ -149,6 +165,6 @@ HOOKS.atom = { t: '鉛能不能變成金？', q: '鉛很便宜，金子很貴。
     for (let i = 0; i < v; i++) g += C(56 + i * 32, 278, 11, '#d8694f', K); return svg(R(0, 0, 480, 300, WALL) + g + (v ? T(150, 284, `拿走了 ${v} 個`, 16, 'start') : '') + R(290, 56, 150, 170, v === 3 ? '#ffd968' : '#e3e7ef', 12, K, 3) + T(306, 88, z, 24, 'start') + T(365, 150, s, 54) + T(365, 204, n, 34) + T(365, 256, `質子 ${z} 個`, 19) + T(148, 24, '原子核示意圖，紅色是質子', 14), `質子 ${z} 個，是${n}`); } };
 }
 const hookOf = id => { const H = HOOKS[id]; if (!H || H.go || H.lab) return H; const [name, lo, hi, step, v, unit] = H.c;
-  return { ...H, s: { v }, end: { v: hi }, go: [{ id: 'r', do: H.todo, c: ['v', name, lo, hi, step, unit], done: s => H.done(s.v), r: H.r, ask: H.x && H.xask, next: '打開光線透視' }], xt: '光線透視', x: H.x?.map(say => ({ say })), draw: (s, p, n) => H.draw(p === 2 ? n : s.v, p) }; };
-/* 每一句旁白：{ 檔名結尾: 文字 }。q 是懸念，r1、r2 是每一段的結果（簡寫的課是 r），x1、x2 是透視的每一步 */
-const hookLines = id => { const H = hookOf(id), o = { q: H.q }, N = H.x?.length || 0; if (H.lab) return { ...o, r1: H.lab.intro, r2: H.lab.slow, x1: H.sum.say }; H.go.forEach((g, i) => o[g.id || `r${i + 1}`] = g.r + (g.ask || (i === H.go.length - 1 && !N ? H.why : ''))); H.x?.forEach((x, i) => o[`x${i + 1}`] = x.say + (i === N - 1 ? H.why : '')); return o; };
+  return { ...H, s: { v }, end: { v: hi }, go: [{ id: 'r', do: H.todo, c: ['v', name, lo, hi, step, unit], done: s => H.done(s.v), r: H.r }], draw: (s, p) => H.draw(s.v, p) }; };
+/* 每一句旁白：{ 檔名結尾: 文字 }。q 是懸念，r 是動手的結果，r1、r2 是透視的開頭和重播，x1 是重點 */
+const hookLines = id => { const H = hookOf(id), o = { q: H.q }; H.go?.forEach((g, i) => o[g.id || `g${i + 1}`] = g.r + (g.ask || (i === H.go.length - 1 ? H.why : ''))); if (H.lab) { o.r1 = H.lab.intro; o.r2 = H.lab.slow; } if (H.sum) o.x1 = H.sum.say; return o; };
