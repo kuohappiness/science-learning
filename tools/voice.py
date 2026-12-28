@@ -8,7 +8,7 @@ if len(sys.argv) != 2: sys.exit(__doc__)
 import certifi
 if os.environ.get('SSL_CERT_FILE'): certifi.where = lambda: os.environ['SSL_CERT_FILE']
 import edge_tts
-SAY = {'℃': '度', '乾': '甘', '量量看': '良良看', '調調看': '條條看', '開始數': '開始鼠', '多重？': '多眾？'}  # 畫面上的字: 錄音時唸的字
+SAY = {'℃': '度', '乾': '甘', '量量看': '良良看', '調調看': '條條看', '開始數': '開始鼠', '多重？': '多眾？', '碳-14': '碳十四', '碳-12': '碳十二'}  # 畫面上的字: 錄音時唸的字
 src, memo = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(__file__).with_name('voice.json')
 js = "const s=require('fs').readFileSync(process.argv[1],'utf8');console.log(JSON.stringify(new Function(s+';return Object.fromEntries(Object.keys(HOOKS).flatMap(h=>Object.entries(hookLines(h)).map(([k,t])=>[`h-${h}-${k}`,t])))')()))"
 now = json.loads(subprocess.check_output(['node', '-e', js, str(src/'hooks.js')]))
