@@ -96,10 +96,10 @@ function sound(f, quiet, then) { au.pause(); const stop = hush, me = ++turn; hus
 /* 任務打勾的重點：第一次正在唸別的就排隊，最多留最新的兩句，免得聽到時早就在做別的；再做一次時，剛好有空，或正在唸按鈕的旁白（brief），才提醒 */
 function cue(f, again) { if (mute) return; if (!talking) sound(f, false); else if ((!again || brief) && !later.includes(f)) { later.push(f); if (later.length > 2) later.shift(); } }
 function hook(id, inHall) {
-  const l = LESSONS.find(l => l.id === id), H = hookOf(id), s = { ...H.s }; D.hook ||= {}; setCh(l.at); st = { v: 'hook', les: id, hall: !!inHall }; show('hook'); head(l.title, H.t);
+  const real = LESSONS.find(l => l.id === id), l = real || PLAN.find(l => l.id === id), /* 準備中的課只有開場，看完回首頁 */ out = () => real ? lab(id) : home(), H = hookOf(id), s = { ...H.s }; D.hook ||= {}; setCh(l.at); st = { v: 'hook', les: id, hall: !!inHall }; show('hook'); head(l.title, H.t);
   const G = el('div', 'lg'), left = el('div', 'lpic'), pic = el('div', 'pic'), side = el('div', 'side'), say = el('p', 'say'), act = el('div', 'side'), r = el('div', 'two'); say.setAttribute('aria-live', 'polite');
   const bar2 = el('div', 'ptool'); bar2.hidden = true; left.append(pic, bar2); side.append(say, act, r); G.append(left, side); $('hook').replaceChildren(G);
-  let now, after = () => lab(id), guess; const speak = k => { now = k; voice(k && `h-${id}-${k}`); }, draw = (p, n) => pic.innerHTML = H.draw(s, p, n);
+  let now, after = out, guess; const speak = k => { now = k; voice(k && `h-${id}-${k}`); }, draw = (p, n) => pic.innerHTML = H.draw(s, p, n);
   const go = btn(r, 'line', '跳過開場', () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } after(); }), main = (x, f) => { go.className = 'go'; go.textContent = x; after = f; };
   const m = btn(r, 'line', '', () => { mute = !mute; try { localStorage.setItem(KEY + '-mute', mute ? '1' : '0'); } catch {} m.textContent = mute ? '打開旁白' : '關掉旁白'; speak(now); }); m.textContent = mute ? '打開旁白' : '關掉旁白';
   /* 拉桿：改狀態 s 的一個值，每動一下就重畫 */
@@ -107,12 +107,12 @@ function hook(id, inHall) {
     const paint = () => { a.value = s[k]; const x = unit.call ? unit(s[k]) : unit && `${s[k]} ${unit}`; o.textContent = x; a.setAttribute('aria-valuetext', x || s[k]); }, set = x => { s[k] = +Math.min(hi, Math.max(lo, x)).toFixed(2); paint(); upd(); }; set.paint = paint;
     btn(w, '', '−', () => set(s[k] - step)).setAttribute('aria-label', name + '減少'); w.append(a); btn(w, '', '＋', () => set(s[k] + step)).setAttribute('aria-label', name + '增加'); a.oninput = () => set(+a.value); set(s[k]); if (host === act && act.querySelectorAll('input').length < 2) a.focus({ preventScroll: true }); return set; };
   /* 走到最後：可以去實驗、從頭再玩；從謎題館進來的還能接著玩下一個 */
-  const finale = (f, x) => { main(x || '去實驗找原因', f); const b = el('div', 'two again'); btn(b, 'line', '從頭再玩一次', () => hook(id, inHall)); if (inHall) { const n = puzzles[(puzzles.findIndex(l => l.id === id) + 1) % puzzles.length].id; btn(b, 'line', '玩下一個謎題', () => hook(n, true)); } act.append(b); };
+  const finale = (f, x) => { main(real ? x || '去實驗找原因' : `回${bookOf(l.at).name}其他課`, f); const b = el('div', 'two again'); btn(b, 'line', '從頭再玩一次', () => hook(id, inHall)); if (inHall) { const n = puzzles[(puzzles.findIndex(l => l.id === id) + 1) % puzzles.length].id; btn(b, 'line', '玩下一個謎題', () => hook(n, true)); } act.append(b); };
   const back = (...l) => { const b = el('div', 'two'); l.forEach(([x, f]) => btn(b, 'line', x, f)); act.append(b); };
   /* 有透視的課，上面放分頁 */
   let page = 0, bar; const pages = [['ask', '先猜猜看', () => ask()], H.go && ['go', H.go[0].t, () => play(0)], H.lab && ['lab', H.lab.t, () => beam()], H.sum && ['sum', H.sum.t, () => sum()]].filter(Boolean); if (H.lab) { bar = el('div', 'pick tabs'); $('hook').prepend(bar); }
   const tabs = k => { page++; $('hook').dataset.p = k; bar?.replaceChildren(); if (bar) pages.forEach(([q, x, f], i) => btn(bar, 'chip', `${i + 1}. ${x}`, f).setAttribute('aria-pressed', q === k)); say.className = 'say'; pic.onclick = null; pic.style.cursor = ''; bar2.replaceChildren(); bar2.hidden = true; };
-  const mine = () => guess >= 0 ? `你猜：${H.o[guess]}` : '你還沒猜。', verdict = () => guess >= 0 ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '', skip = () => { go.className = 'line'; go.textContent = '跳過開場'; after = () => lab(id); }, leave = () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } lab(id); };
+  const mine = () => guess >= 0 ? `你猜：${H.o[guess]}` : '你還沒猜。', verdict = () => guess >= 0 ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '', skip = () => { go.className = 'line'; go.textContent = '跳過開場'; after = out; }, leave = () => { if (!(id in D.hook)) { D.hook[id] = -1; save(); } out(); };
   /* 1 下注 */
   function ask() { tabs('ask'); act.replaceChildren(); skip(); put(say, H.q); draw(0); speak('q'); H.o.forEach((x, i) => btn(act, 'opt', x, () => { D.hook[id] = guess = i; save(); H.go ? play(0) : beam(); })); }
   ask();
@@ -191,7 +191,7 @@ const pct = l => passed(l) ? 100 : Math.round(l.base.filter(knows).length / (l.b
 const passed = (l, lv = 'base') => !!D.done[l.id + lv], begun = (l, lv) => !passed(l, lv) && l[lv].some(knows);
 const tick = x => { const e = el('span', 'mk', x || '✓'); if (!x) { e.setAttribute('role', 'img'); e.setAttribute('aria-label', '完成'); } return e; };
 /* ---- 生活謎題館：把有開場的課集中在一頁，隨時可以重玩。新增開場後會自動出現，不用改這裡 ---- */
-const puzzles = LESSONS.filter(l => HOOKS[l.id]), played = l => D.hook?.[l.id] >= 0;
+const puzzles = [...LESSONS, ...SOON].filter(l => HOOKS[l.id]), played = l => D.hook?.[l.id] >= 0;
 let sceneNo = 0; const scene = id => { const H = hookOf(id), e = el('span', 'scene'), pre = `hl${++sceneNo}-`; e.setAttribute('aria-hidden', 'true'); e.innerHTML = H.draw({ ...H.s }, 0).replaceAll('hk-', pre).replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" '); return e; };
 /* 首頁的入口，先放還沒玩過的三張圖 */
 function door() {
@@ -203,7 +203,7 @@ function hall(id) {
   st = { v: 'hall' }; show('hall'); head('生活謎題館', '挑一個生活謎題，先猜再動手'); const G = $('hall'), n = puzzles.filter(played).length; let at;
   G.replaceChildren(el('p', '', `每一支都可以一直重玩，猜錯也沒關係。${n ? `你玩過 ${n} 支，共 ${puzzles.length} 支。` : ''}`));
   const g = el('div', 'hg'); G.append(g);
-  for (const l of puzzles) { const b = btn(g, 'hc', '', () => hook(l.id, true)), t = el('span', 'ht'); t.append(el('b', '', HOOKS[l.id].t), el('small', '', `${BKS.length > 1 ? BOOKS.find(b => b.id === l.bk).name : ''}第 ${l.ch[0]} 章　${l.ch} ${l.title}`)); if (played(l)) t.append(tick('✓ 玩過，再玩一次')); b.append(scene(l.id), t); if (l.id === id) at = b; }
+  for (const l of puzzles) { const b = btn(g, 'hc', '', () => hook(l.id, true)), t = el('span', 'ht'); t.append(el('b', '', HOOKS[l.id].t), el('small', '', `${HB.length > 1 ? BOOKS.find(b => b.id === l.bk).name : ''}第 ${l.ch[0]} 章　${l.ch} ${l.title}`)); if (played(l)) t.append(tick('✓ 玩過，再玩一次')); b.append(scene(l.id), t); if (l.id === id) at = b; }
   if (at) { at.scrollIntoView({ block: 'center' }); at.focus({ preventScroll: true }); } else top();
 }
 /* ---- 會考題（內容在 cap.js）：課裡是「會考挑戰」，首頁是「會考專區」，兩邊用同一批題目和紀錄。不算進完成度 ---- */
@@ -234,7 +234,7 @@ function home() {
     const t = el('div', 'ti'); t.append(el('h2', '', `${i + 1}. ${l.title}`)); if (passed(l)) t.append(tick('✓ 完成')); c.append(th, t, el('p', '', l.note)); if (HOOKS[l.id]) btn(c, 'opt tease', `${D.hook?.[l.id] >= 0 ? '再看一次' : '先猜猜看'}：${HOOKS[l.id].t}`, () => hook(l.id)); const r = el('div', 'two');
     btn(r, 'line', '玩實驗', () => enter(l.id)); btn(r, 'go', passed(l, 'base') ? '基礎 ✓' : begun(l, 'base') ? '繼續基礎' : '基礎', () => l.id in (D.lab ||= {}) || begun(l, 'base') || passed(l) ? start(l.id, 'base') : enter(l.id)); btn(r, 'line', passed(l, 'adv') ? '進階 ✓' : begun(l, 'adv') ? '繼續進階' : '進階', () => start(l.id, 'adv')); c.append(r); if (l.cap) { if (passed(l)) btn(c, 'line capgo', passed(l, 'cap') ? '會考挑戰 ✓' : `會考挑戰 ${l.cap.length} 題`, () => start(l.id, 'cap')); else c.append(el('small', '', `基礎過關後，有 ${l.cap.length} 題會考挑戰`)); } return c; }));
   /* 準備中的課只說會學什麼，沒有可以按的東西 */
-  const k0 = $('cards').children.length; $('cards').append(...SOON.filter(p => p.at === ch).map((p, i) => { const c = el('article', 'soon'), t = el('div', 'ti'); t.append(el('h2', '', `${k0 + i + 1}. ${p.title}`), el('span', 'mk wait', '準備中')); c.append(t, el('p', '', p.note)); [['先猜猜看', p.ask], ['動手玩', p.lab]].forEach(([a, b]) => { const e = el('p'); e.append(el('b', '', a + '：'), b); c.append(e); }); return c; }));
+  const k0 = $('cards').children.length; $('cards').append(...SOON.filter(p => p.at === ch).map((p, i) => { const c = el('article', 'soon'), t = el('div', 'ti'); t.append(el('h2', '', `${k0 + i + 1}. ${p.title}`), el('span', 'mk wait', HOOKS[p.id] ? '題目準備中' : '準備中')); c.append(t, el('p', '', p.note)); if (HOOKS[p.id]) btn(c, 'opt tease', '先猜猜看：' + HOOKS[p.id].t, () => hook(p.id)); else [['先猜猜看', p.ask], ['動手玩', p.lab]].forEach(([a, b]) => { const e = el('p'); e.append(el('b', '', a + '：'), b); c.append(e); }); return c; }));
   door(); capDoor(); $('hi').hidden = !isFun(); if (isFun()) { FUN.cat($('hicat'), ''); $('hitext').textContent = FUN.hello(D.fun, weak().length); }
   const w = weak(); $('weak').textContent = w.length ? `還不穩的觀念：${w.slice(0, 3).map(k => SK[k].name).join('、')}` : D.log.length ? '錯過的觀念都補起來了。' : '還沒有錯題。'; top();
 }
