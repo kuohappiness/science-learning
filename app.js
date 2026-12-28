@@ -174,9 +174,11 @@ const CH = BOOKS.flatMap(b => b.secs.map(([c, x]) => [b.id + '/' + c, x])).filte
 const BKS = BOOKS.filter(b => CH.some(k => bkOf(k[0]) === b.id)), bookOf = c => BOOKS.find(b => b.id === bkOf(c));
 /* 檔案是分批寫的，這裡照課本順序排好，「下一課」才會接對 */
 { const o = c => CH.findIndex(k => k[0] === c); LESSONS.sort((a, b) => o(a.at) - o(b.at)); }
-const chapsOf = b => [...new Set(CH.filter(k => bkOf(k[0]) === b).map(k => secOf(k[0])[0]))], inN = (b, n) => CH.filter(k => bkOf(k[0]) === b && secOf(k[0])[0] === n);
-let ch = '2a/1-1'; try { let c = localStorage.getItem(KEY + '-ch'); if (c && !c.includes('/')) c = '2a/' + c; if (CH.some(k => k[0] === c)) ch = c; } catch {}
-const setCh = c => { if (c === ch) return; ch = c; F.bk = bkOf(c); F.les = inCh(c); try { localStorage.setItem(KEY + '-ch', c); } catch {} };
+/* 首頁還會列出準備中的課（plan.js）；其他畫面只看做好的課 */
+const SOON = PLAN.filter(p => !LESSONS.some(l => l.id === p.id)), HC = BOOKS.flatMap(b => b.secs.map(([c, x]) => [b.id + '/' + c, x])).filter(k => [...LESSONS, ...SOON].some(l => l.at === k[0])), HB = BOOKS.filter(b => HC.some(k => bkOf(k[0]) === b.id));
+const chapsOf = (b, C = CH) => [...new Set(C.filter(k => bkOf(k[0]) === b).map(k => secOf(k[0])[0]))], inN = (b, n, C = CH) => C.filter(k => bkOf(k[0]) === b && secOf(k[0])[0] === n);
+let ch = '2a/1-1'; try { let c = localStorage.getItem(KEY + '-ch'); if (c && !c.includes('/')) c = '2a/' + c; if (HC.some(k => k[0] === c)) ch = c; } catch {}
+const setCh = c => { if (c === ch) return; ch = c; if (inCh(c).length) { F.bk = bkOf(c); F.les = inCh(c); } try { localStorage.setItem(KEY + '-ch', c); } catch {} };
 /* ---- 完成度 ----
    一個觀念算懂：答對至少 2 題，而且錯過的都補回來。基礎（或進階）的每個觀念一格，最後驗收一格；驗收過關才是 100%。
    課、節、章、冊的完成度只看基礎，進階另外標。 */
@@ -221,13 +223,15 @@ function zone() {
 function home() {
   const B = bookOf(ch), n0 = secOf(ch)[0];
   st = { v: 'home' }; show('home'); head(`${B.name}理化 第 ${n0} 章`, B.chaps[n0]);
-  const chip = (box, items, on, go) => $(box).replaceChildren(...items.map(([v, x], i) => { const b = el('button', 'chip', x); b.type = 'button'; b.setAttribute('aria-pressed', on(v)); if (LESSONS.filter(l => box === 'books' ? l.bk === v : box === 'tabs' ? l.at === v : l.bk === B.id && l.ch[0] === v).every(l => passed(l))) b.append(tick()); b.onclick = () => { go(v); home(); $(box).children[i].focus(); }; return b; }));
-  $('books').hidden = BKS.length < 2; chip('books', BKS.map(b => [b.id, b.name]), v => v === B.id, v => { if (v !== B.id) setCh(CH.find(k => bkOf(k[0]) === v)[0]); });
-  chip('chaps', chapsOf(B.id).map(n => [n, `第 ${n} 章`]), n => n === n0, n => { if (n !== n0) setCh(inN(B.id, n)[0][0]); });
-  chip('tabs', inN(B.id, n0).map(([c, x]) => [c, `${secOf(c)} ${x}`]), c => c === ch, setCh);
+  const chip = (box, items, on, go) => $(box).replaceChildren(...items.map(([v, x], i) => { const b = el('button', 'chip', x); b.type = 'button'; b.setAttribute('aria-pressed', on(v)); const mine = l => box === 'books' ? l.bk === v : box === 'tabs' ? l.at === v : l.bk === B.id && l.ch[0] === v; if (!SOON.some(mine) && LESSONS.filter(mine).every(l => passed(l))) b.append(tick()); b.onclick = () => { go(v); home(); $(box).children[i].focus(); }; return b; }));
+  $('books').hidden = HB.length < 2; chip('books', HB.map(b => [b.id, b.name]), v => v === B.id, v => { if (v !== B.id) setCh(HC.find(k => bkOf(k[0]) === v)[0]); });
+  chip('chaps', chapsOf(B.id, HC).map(n => [n, `第 ${n} 章`]), n => n === n0, n => { if (n !== n0) setCh(inN(B.id, n, HC)[0][0]); });
+  chip('tabs', inN(B.id, n0, HC).map(([c, x]) => [c, `${secOf(c)} ${x}`]), c => c === ch, setCh);
   $('cards').replaceChildren(...LESSONS.filter(l => l.at === ch).map((l, i) => { const c = el('article'), th = el('div', 'th'); th.innerHTML = still(l.lab, { q: 1 }, i + '-');
     const t = el('div', 'ti'); t.append(el('h2', '', `${i + 1}. ${l.title}`)); if (passed(l)) t.append(tick('✓ 完成')); c.append(th, t, el('p', '', l.note)); if (HOOKS[l.id]) btn(c, 'opt tease', `${D.hook?.[l.id] >= 0 ? '再看一次' : '先猜猜看'}：${HOOKS[l.id].t}`, () => hook(l.id)); const r = el('div', 'two');
     btn(r, 'line', '玩實驗', () => enter(l.id)); btn(r, 'go', passed(l, 'base') ? '基礎 ✓' : begun(l, 'base') ? '繼續基礎' : '基礎', () => l.id in (D.lab ||= {}) || begun(l, 'base') || passed(l) ? start(l.id, 'base') : enter(l.id)); btn(r, 'line', passed(l, 'adv') ? '進階 ✓' : begun(l, 'adv') ? '繼續進階' : '進階', () => start(l.id, 'adv')); c.append(r); if (l.cap) { if (passed(l)) btn(c, 'line capgo', passed(l, 'cap') ? '會考挑戰 ✓' : `會考挑戰 ${l.cap.length} 題`, () => start(l.id, 'cap')); else c.append(el('small', '', `基礎過關後，有 ${l.cap.length} 題會考挑戰`)); } return c; }));
+  /* 準備中的課只說會學什麼，沒有可以按的東西 */
+  const k0 = $('cards').children.length; $('cards').append(...SOON.filter(p => p.at === ch).map((p, i) => { const c = el('article', 'soon'), t = el('div', 'ti'); t.append(el('h2', '', `${k0 + i + 1}. ${p.title}`), el('span', 'mk wait', '準備中')); c.append(t, el('p', '', p.note)); [['先猜猜看', p.ask], ['動手玩', p.lab]].forEach(([a, b]) => { const e = el('p'); e.append(el('b', '', a + '：'), b); c.append(e); }); return c; }));
   door(); capDoor(); $('hi').hidden = !isFun(); if (isFun()) { FUN.cat($('hicat'), ''); $('hitext').textContent = FUN.hello(D.fun, weak().length); }
   const w = weak(); $('weak').textContent = w.length ? `還不穩的觀念：${w.slice(0, 3).map(k => SK[k].name).join('、')}` : D.log.length ? '錯過的觀念都補起來了。' : '還沒有錯題。'; top();
 }
@@ -317,7 +321,7 @@ function finish() {
 
 /* ---- 考前複習 ---- */
 const inCh = c => LESSONS.filter(l => l.at === c).map(l => l.id);
-const F = { bk: bkOf(ch), les: inCh(ch), lv: 'mix', src: 'mix', by: 'time', n: 10, min: 15 };
+const F0 = inCh(ch).length ? ch : CH[0][0], F = { bk: bkOf(F0), les: inCh(F0), lv: 'mix', src: 'mix', by: 'time', n: 10, min: 15 };
 const cost = id => { const s = D.sk[id]; return 12 + (s?.n >= 3 ? Math.min(SK[id].sec * 2, Math.max(SK[id].sec / 2, s.sec / s.n)) : SK[id].sec); };
 function plan() {
   let pool = LESSONS.filter(l => F.les.includes(l.id)).flatMap(l => [...('base mix'.includes(F.lv) ? l.base : []), ...('adv mix'.includes(F.lv) ? l.adv : []), ...('cap mix'.includes(F.lv) ? l.cap || [] : [])]), note = '';
@@ -332,7 +336,7 @@ function plan() {
 }
 let cur;
 function review() {
-  st = { v: 'review' }; show('review'); if (!F.les.length) { F.les = inCh(ch); F.bk = bkOf(ch); } head('考前複習', '選範圍，再選題數或時間');
+  st = { v: 'review' }; show('review'); if (!F.les.length) { const c = inCh(ch).length ? ch : CH[0][0]; F.les = inCh(c); F.bk = bkOf(c); } head('考前複習', '選範圍，再選題數或時間');
   const chips = (id, items, on, set) => (id.replaceChildren ? id : $(id)).replaceChildren(...items.map(([v, x]) => { const b = el('button', 'chip', x); b.type = 'button'; b.setAttribute('aria-pressed', on(v)); b.onclick = () => { set(v); review.draw(); }; return b; }));
   review.draw = () => {
     const tog = (all, on) => { F.les = on ? F.les.filter(x => !all.includes(x)) : [...new Set([...F.les, ...all])]; }, full = all => all.every(x => F.les.includes(x)), some = all => all.some(x => F.les.includes(x)), inC = (b, n) => inN(b, n).flatMap(k => inCh(k[0]));
