@@ -10,6 +10,7 @@
 | `firestore-science.rules` | 要加進 Firestore 的一段規則。Firebase 專案和其他學習網共用，只能加這一段，不要整份覆蓋 |
 | `test/ui.js` | 用假的登入和資料庫走一遍：`NODE_PATH=$(npm root -g) node test/ui.js` |
 | `test/hooks.js` | 每一課的懸念開場在電腦和手機各走一遍，可以順便截圖：`NODE_PATH=$(npm root -g) node test/hooks.js <原始檔資料夾> [截圖資料夾] [課的代號]` |
+| `test/hall.js` | 首頁的「生活謎題館」：每一支都能進去、重玩、接下一支、回來：`NODE_PATH=$(npm root -g) node test/hall.js <原始檔資料夾> [截圖資料夾]` |
 | `tools/voice.py`、`tools/voice.json` | 照 `hooks.js` 的文字錄開場旁白，只重錄改過的句子：`python3 tools/voice.py <原始檔資料夾>` |
 
 紀錄存在 Firestore `scienceRecords/{uid}`，只有本人能讀寫。

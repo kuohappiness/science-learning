@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <title>白板家教：國中理化</title>
-<meta name="description" content="國中理化互動教學，二上六章：基本測量、物質的世界、波動與聲音、光、溫度與熱、探索物質組成。部分課先用生活怪事開場，先猜再動手找答案。每一課都有可以拉動的實驗，例如密度、濃度、波長、回聲、面鏡與透鏡成像、比熱、週期表和原子結構，再由貓教練一步一步提問，分基礎和進階。答錯會退回前一步補練，有關鍵字搜尋、考前複習、錯題紀錄和學習進度百分比，可以選素面版或活潑版。">
+<meta name="description" content="國中理化互動教學，二上六章：基本測量、物質的世界、波動與聲音、光、溫度與熱、探索物質組成。首頁的「生活謎題館」集合所有互動影片，可以反覆重玩。部分課先用生活怪事開場，先猜再動手找答案。每一課都有可以拉動的實驗，例如密度、濃度、波長、回聲、面鏡與透鏡成像、比熱、週期表和原子結構，再由貓教練一步一步提問，分基礎和進階。答錯會退回前一步補練，有關鍵字搜尋、考前複習、錯題紀錄和學習進度百分比，可以選素面版或活潑版。">
 <link rel="icon" href="icon/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icon/favicon.svg" sizes="any" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon/apple-touch-icon.png">
@@ -79,6 +79,13 @@ form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700}
 /* 懸念開場：圖是固定的亮色，字加白邊 */
 #hook .lpic,.hkey .pic{padding:0;overflow:hidden}#hook .pic text,.hkey .pic text{fill:#22304a;paint-order:stroke;stroke:#ffffffd0;stroke-width:4px;stroke-linejoin:round}.why{font-weight:700}.tabs{margin-bottom:14px}.say.hold{min-height:4.6em}@media(max-width:760px){.tabs{flex-wrap:nowrap;gap:6px}.tabs .chip{flex:auto;padding:6px 4px;font-size:14px}.say.hold{min-height:6.3em}}.pts{list-style:none;padding:0;display:grid;gap:10px}.pts li{border-inline-start:4px solid var(--act);padding-inline-start:12px}.ptool{display:grid;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.ptool .line,.ptool .go,.ptool .chip{min-height:44px;padding:6px 14px}@media(max-width:760px){.ptool{padding:8px}.ptool .two{gap:6px}.ptool .line,.ptool .go,.ptool .chip{padding:4px 9px;font-size:14px}}.grp{display:grid;gap:6px}.grp small{color:var(--dim)}#hook .lpic.free{position:static}#hook .todo li[hidden]{display:none}.todo .tip{grid-column:2;margin:-4px 0 4px;color:var(--dim);font-size:15px}.tip button{margin-inline-start:8px;padding:2px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;min-height:32px;cursor:pointer}.pickd{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
 article .tease{border-color:var(--act);font-weight:700;margin-bottom:4px}.hkey{background:var(--soft);border-radius:12px;padding:16px 18px;display:grid;gap:8px}.hkey .pic{border-radius:8px;max-width:360px}
+/* 生活謎題館：首頁的入口和清單 */
+#door{display:flex;align-items:center;gap:20px;width:100%;text-align:start;background:var(--hit);border:2px solid var(--act);border-radius:12px;padding:14px 18px;margin-bottom:18px}#door:hover,.hc:hover{box-shadow:0 0 0 2px var(--act)}
+.dt{flex:1;display:grid;gap:2px}.dt b{font-size:22px;font-weight:900;line-height:1.35}.dt small{color:inherit;font-weight:700}.dp{flex:0 1 480px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scene{display:block;aspect-ratio:8/5;overflow:hidden;border-radius:8px}.scene svg{display:block;width:100%;height:100%}.scene text{fill:#22304a;font-weight:700;paint-order:stroke;stroke:#ffffffd0;stroke-width:4px;stroke-linejoin:round}
+#hall{display:grid;gap:14px}.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.hc{display:grid;align-content:start;text-align:start;padding:0;overflow:hidden;background:var(--board);border:1.5px solid var(--line);border-radius:12px}.hc .scene{border-radius:0}.ht{display:grid;gap:4px;padding:12px 14px}.ht b{font-size:18px;font-weight:900;line-height:1.4}.ht .mk{margin:0}
+@media(max-width:760px){#door{flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}.dp{flex:none}}
 /* 複習 */
 #review{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
 fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:900;padding:0;margin-bottom:8px}fieldset div{display:flex;flex-wrap:wrap;gap:8px}fieldset div+div{margin-top:10px}#f-les{display:block}
@@ -109,11 +116,12 @@ body.fun{--bg:light-dark(#f8f8fa,#1b2030);--ink:light-dark(#2b3042,#e4e6ee);--di
 </style><link rel="stylesheet" href="google.css"></head><body>
 <header><div class="hd"><h1 id="src">二上理化</h1><span id="left"></span><button id="look" type="button">換活潑版</button><button id="mode" type="button">換深底</button><button id="back" type="button" hidden>回首頁</button></div><div id="qrow"><p id="prob"></p><button class="pk" id="peek" type="button" aria-expanded="false">看圖</button></div></header>
 <main>
-<section id="home"><div id="acct"></div><div id="hi" hidden><svg id="hicat" viewBox="0 0 100 100" aria-hidden="true"></svg><p id="hitext"></p></div><div id="books" role="group" aria-label="選一冊"></div><div id="chaps" role="group" aria-label="選一章"></div><div id="tabs" role="group" aria-label="選一節"></div><div id="cards"></div>
+<section id="home"><div id="acct"></div><div id="hi" hidden><svg id="hicat" viewBox="0 0 100 100" aria-hidden="true"></svg><p id="hitext"></p></div><button id="door" type="button"></button><div id="books" role="group" aria-label="選一冊"></div><div id="chaps" role="group" aria-label="選一章"></div><div id="tabs" role="group" aria-label="選一節"></div><div id="cards"></div>
 <div id="more"><div><div><h2>考前複習</h2><p>告訴我你有幾分鐘，我來安排今天的題目。也可以自己選範圍和題數。</p></div><button class="go" id="to-review" type="button">安排複習</button></div>
 <div><div><h2>錯題紀錄</h2><p id="weak"></p></div><button class="line" id="to-book" type="button">看錯題</button></div>
 <div><div><h2>學習進度</h2><p>每一章、每一課完成了百分之幾，這週練習了幾天，哪裡還不穩。</p></div><button class="line" id="to-prog" type="button">看進度</button></div></div>
 <small id="sync" hidden></small></section>
+<section id="hall" hidden></section>
 <section id="hook" hidden></section>
 <section id="lab" hidden></section>
 <section id="review" hidden><div>
