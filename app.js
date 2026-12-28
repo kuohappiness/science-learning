@@ -59,7 +59,7 @@ $('ask').addEventListener('focusout', () => setTimeout(() => { if (!$('ask').con
 
 /* ---- 共用畫面 ---- */
 let st = { v: 'home' }, clock;
-const show = v => { unlock(); document.body.classList.toggle('lock', v === 'work'); for (const i of ['home', 'hall', 'hook', 'lab', 'review', 'book', 'prog', 'work', 'end']) $(i).hidden = i !== v; $('back').hidden = v === 'home'; $('back').textContent = v === 'hook' && st.hall ? '回謎題館' : '回首頁'; $('look').hidden = v === 'work'; dress(); voice(); clearInterval(clock); $('left').textContent = ''; };
+const show = v => { unlock(); document.body.classList.toggle('lock', v === 'work'); for (const i of ['home', 'zone', 'hall', 'hook', 'lab', 'review', 'book', 'prog', 'work', 'end']) $(i).hidden = i !== v; $('back').hidden = v === 'home'; $('back').textContent = v === 'hook' && st.hall ? '回謎題館' : st.cap ? '回會考專區' : '回首頁'; $('look').hidden = v === 'work'; dress(); voice(); clearInterval(clock); $('left').textContent = ''; };
 const head = (a, b) => { $('src').textContent = a; put($('prob'), b); $('prob').classList.toggle('long', flat(b).length > 30); };
 const top = () => scrollTo(0, 0);
 /* ---- 互動實驗（內容在 labs.js）----
@@ -201,6 +201,23 @@ function hall(id) {
   for (const l of puzzles) { const b = btn(g, 'hc', '', () => hook(l.id, true)), t = el('span', 'ht'); t.append(el('b', '', HOOKS[l.id].t), el('small', '', `${BKS.length > 1 ? BOOKS.find(b => b.id === l.bk).name : ''}第 ${l.ch[0]} 章　${l.ch} ${l.title}`)); if (played(l)) t.append(tick('✓ 玩過，再玩一次')); b.append(scene(l.id), t); if (l.id === id) at = b; }
   if (at) { at.scrollIntoView({ block: 'center' }); at.focus({ preventScroll: true }); } else top();
 }
+/* ---- 會考題（內容在 cap.js）：課裡是「會考挑戰」，首頁是「會考專區」，兩邊用同一批題目和紀錄。不算進完成度 ---- */
+const LV = { base: '基礎', adv: '進階', cap: '會考挑戰' }, capOk = k => D.sk[k]?.ok > 0 && !D.sk[k].miss, capN = c => CAPS.filter(k => SK[k].cap.ch === c).length;
+const capRef = k => `${SK[k].cap.y} 年第 ${SK[k].cap.n} 題`, capErr = k => { const e = SK[k].cap.err; return e == null ? '' : `原題每 100 人約有 ${Math.round(e * 100)} 人答錯`; }, capFrom = k => `參考 ${SK[k].cap.y} 年會考第 ${SK[k].cap.n} 題改寫。${capErr(k) && capErr(k) + '。'}`;
+/* 考前複習的加權：越多人錯、那一章越常考，越容易排到。沒有錯誤率的用中間值 */
+const capWt = k => { const c = SK[k].cap; return c ? (c.err ?? .4) + capN(c.ch) / 20 : 0; };
+const Z = { ch: 'all', by: 'err' };
+function capDoor() { const n = CAPS.filter(capOk).length, b = $('capdoor'); b.replaceChildren(el('b', '', '會考專區'), el('span', '', `${CAPS.length} 題參考 111 到 115 年會考改寫，可以先練最多人錯的。`), el('small', '', n ? `答對 ${n}／${CAPS.length}` : '從這裡開始練')); b.onclick = () => zone(); }
+function zone() {
+  st = { v: 'zone' }; show('zone'); head('會考專區', '挑一題，或讓我排 10 題'); const G = $('zone'), lesOf = k => LESSONS.find(l => l.id === SK[k].cap.les), at = k => CH.findIndex(c => c[0] === lesOf(k).at), e = k => SK[k].cap.err ?? -1;
+  const paint = () => { const L = CAPS.filter(k => Z.ch === 'all' || SK[k].cap.ch === Z.ch).sort({ err: (a, b) => e(b) - e(a), freq: (a, b) => capN(SK[b].cap.ch) - capN(SK[a].cap.ch) || e(b) - e(a), book: (a, b) => at(a) - at(b), year: (a, b) => SK[b].cap.y - SK[a].cap.y || SK[a].cap.n - SK[b].cap.n }[Z.by]), left = L.filter(k => !capOk(k)), go = (left.length ? left : L).slice(0, 10);
+    const row = (name, items, key) => { const d = el('div', 'zf'), w = el('div', 'pick'); d.setAttribute('role', 'group'); d.setAttribute('aria-label', name); d.append(el('b', '', name), w); items.forEach(([v, x], i) => btn(w, 'chip', x, () => { Z[key] = v; paint(); G.querySelectorAll('.zf')[key === 'ch' ? 0 : 1].querySelectorAll('.chip')[i].focus(); }).setAttribute('aria-pressed', Z[key] === v)); return d; };
+    G.replaceChildren(el('p', '', '題目參考會考考過的觀念，換了情境和數字。答錯的，等一下會再出一題類似的。'), row('範圍', [['all', `全部 ${CAPS.length} 題`], ...[...new Set(LESSONS.map(l => l.ch[0]))].filter(capN).map(c => [c, `第 ${c} 章 ${capN(c)} 題`])], 'ch'), row('順序', [['err', '最多人錯'], ['freq', '最常考的章'], ['book', '照課本'], ['year', '照年份']], 'by'));
+    const start = btn(G, 'go', left.length ? `練前面 ${go.length} 題還沒答對的` : `再練一次前面 ${go.length} 題`, () => run(go, 0, true)); start.style.justifySelf = 'start';
+    const u = el('ul', 'zl'); L.forEach(k => { const li = el('li'), b = btn(li, 'zq', '', () => run([k], 0, true)), t = el('span'), s = D.sk[k], c = SK[k].cap; t.append(el('b', '', SK[k].name), el('small', '', `參考 ${capRef(k)}　${lesOf(k).ch} ${lesOf(k).title}`)); if (capOk(k)) t.lastChild.append(tick('✓ 答對了')); else if (s?.n) t.lastChild.append(el('span', 'zr', '還要再練')); b.append(t); if (c.err != null) { const m = el('span', 'ze'), i = el('i'), z = el('span', 'meter'); i.style.width = c.err * 100 + '%'; z.append(i); z.setAttribute('aria-hidden', 'true'); m.append(el('small', '', `原題 ${Math.round(c.err * 100)}% 答錯`), z); b.append(m); } u.append(li); });
+    G.append(u, el('small', '', '答錯率是原題的全國數字，改寫後的難度會有一點不同。')); };
+  paint(); top();
+}
 function home() {
   const B = bookOf(ch), n0 = secOf(ch)[0];
   st = { v: 'home' }; show('home'); head(`${B.name}理化 第 ${n0} 章`, B.chaps[n0]);
@@ -210,15 +227,15 @@ function home() {
   chip('tabs', inN(B.id, n0).map(([c, x]) => [c, `${secOf(c)} ${x}`]), c => c === ch, setCh);
   $('cards').replaceChildren(...LESSONS.filter(l => l.at === ch).map((l, i) => { const c = el('article'), th = el('div', 'th'); th.innerHTML = still(l.lab, { q: 1 }, i + '-');
     const t = el('div', 'ti'); t.append(el('h2', '', `${i + 1}. ${l.title}`)); if (passed(l)) t.append(tick('✓ 完成')); c.append(th, t, el('p', '', l.note)); if (HOOKS[l.id]) btn(c, 'opt tease', `${D.hook?.[l.id] >= 0 ? '再看一次' : '先猜猜看'}：${HOOKS[l.id].t}`, () => hook(l.id)); const r = el('div', 'two');
-    btn(r, 'line', '玩實驗', () => enter(l.id)); btn(r, 'go', passed(l, 'base') ? '基礎 ✓' : begun(l, 'base') ? '繼續基礎' : '基礎', () => l.id in (D.lab ||= {}) || begun(l, 'base') || passed(l) ? start(l.id, 'base') : enter(l.id)); btn(r, 'line', passed(l, 'adv') ? '進階 ✓' : begun(l, 'adv') ? '繼續進階' : '進階', () => start(l.id, 'adv')); c.append(r); return c; }));
-  door(); $('hi').hidden = !isFun(); if (isFun()) { FUN.cat($('hicat'), ''); $('hitext').textContent = FUN.hello(D.fun, weak().length); }
+    btn(r, 'line', '玩實驗', () => enter(l.id)); btn(r, 'go', passed(l, 'base') ? '基礎 ✓' : begun(l, 'base') ? '繼續基礎' : '基礎', () => l.id in (D.lab ||= {}) || begun(l, 'base') || passed(l) ? start(l.id, 'base') : enter(l.id)); btn(r, 'line', passed(l, 'adv') ? '進階 ✓' : begun(l, 'adv') ? '繼續進階' : '進階', () => start(l.id, 'adv')); c.append(r); if (l.cap) { if (passed(l)) btn(c, 'line capgo', passed(l, 'cap') ? '會考挑戰 ✓' : `會考挑戰 ${l.cap.length} 題`, () => start(l.id, 'cap')); else c.append(el('small', '', `基礎過關後，有 ${l.cap.length} 題會考挑戰`)); } return c; }));
+  door(); capDoor(); $('hi').hidden = !isFun(); if (isFun()) { FUN.cat($('hicat'), ''); $('hitext').textContent = FUN.hello(D.fun, weak().length); }
   const w = weak(); $('weak').textContent = w.length ? `還不穩的觀念：${w.slice(0, 3).map(k => SK[k].name).join('、')}` : D.log.length ? '錯過的觀念都補起來了。' : '還沒有錯題。'; top();
 }
 
 /* ---- 上課 ---- */
 const les = () => LESSONS.find(l => l.id === st.les), track = () => les()[st.lv];
 /* 上到一半離開：從第一個還沒懂的觀念接著上；都懂了就直接驗收。過關的課再按一次是從頭練 */
-function start(id, lv) { const l = LESSONS.find(l => l.id === id), k = l[lv].findIndex(k => !knows(k)); setCh(l.at); st = { v: 'work', mode: 'learn', les: id, lv, pos: D.done[id + lv] ? 0 : k < 0 ? l[lv].length : k, taught: false, exam: 0, stack: [], seen: [] }; next(); }
+function start(id, lv) { const l = LESSONS.find(l => l.id === id), k = l[lv].findIndex(k => !(lv === 'cap' ? capOk : knows)(k)); setCh(l.at); st = { v: 'work', mode: 'learn', les: id, lv, pos: D.done[id + lv] || lv === 'cap' && k < 0 ? 0 : k < 0 ? l[lv].length : k, taught: false, exam: 0, stack: [], seen: [] }; next(); }
 function next() {
   let q, kind;
   if (st.mode === 'review') { if (st.i >= st.plan.length || st.end && Date.now() >= st.end) return finish(); q = make(st.plan[st.i], st.seen); kind = 'review'; }
@@ -226,25 +243,26 @@ function next() {
     while (st.stack.length && !st.stack.at(-1).need) st.stack.pop();
     const T = track(), s = st.stack.at(-1);
     if (s) { q = make(s.sk, st.seen); kind = 'fix'; }
+    else if (st.lv === 'cap') { if (st.pos >= T.length) return finish(); q = make(T[st.pos], st.seen); kind = 'cap'; }
     else if (st.pos < T.length) { const k = T[st.pos]; if (!st.taught) { q = { ...TEACH[k], sk: k }; kind = 'teach'; } else { q = make(k, st.seen); kind = 'check'; } }
     else if (st.exam < T.length) { q = make(T[st.exam], st.seen); kind = 'exam'; }
     else return finish();
   }
   st.seen = [q.u || q.p, ...st.seen].slice(0, 12);
-  const say = kind === 'teach' ? q.say : [{ fix: st.stack.at(-1)?.back ? `先退回一步，把「${SK[q.sk].name}」弄穩。` : `再練一題「${SK[q.sk].name}」。`, check: '換一題，這次自己來。答對就到下一步。', exam: `驗收第 ${st.exam + 1} 題，沒有提示。`, review: '先自己想，卡住了可以按提示。' }[kind]];
-  const pos = st.mode === 'learn' ? { teach: `第 ${st.pos + 1} 步，共 ${track().length} 步`, check: `第 ${st.pos + 1} 步的確認題`, fix: '補練，答對就回到剛才的地方', exam: `驗收 ${st.exam + 1}／${track().length}` }[kind] : SK[q.sk].adv ? '進階' : '基礎';
+  const say = kind === 'teach' ? q.say : [{ fix: st.stack.at(-1)?.back ? `先退回一步，把「${SK[q.sk].name}」弄穩。` : `再練一題「${SK[q.sk].name}」。`, check: '換一題，這次自己來。答對就到下一步。', exam: `驗收第 ${st.exam + 1} 題，沒有提示。`, review: '先自己想，卡住了可以按提示。', cap: st.redo === st.pos ? '換一題類似的，再試一次。' : '先自己想，卡住了可以按提示。' }[kind]]; if (SK[q.sk].cap) say.unshift(capFrom(q.sk));
+  const pos = st.mode === 'learn' ? { teach: `第 ${st.pos + 1} 步，共 ${track().length} 步`, check: `第 ${st.pos + 1} 步的確認題`, fix: '補練，答對就回到剛才的地方', exam: `驗收 ${st.exam + 1}／${track().length}`, cap: `會考挑戰第 ${st.pos + 1} 題，共 ${track().length} 題` }[kind] : SK[q.sk].cap ? '會考題' : SK[q.sk].adv ? '進階' : '基礎';
   Object.assign(st, { q, kind, posText: pos, ok: null, alt: 0, t0: Date.now(), log: say.map(x => ['say', x]) });
   if (kind === 'fix' && !SK[q.sk].pre) { st.log.push(['say', q.hint[0]]); st.alt = 1; }
   paint(1); top();
 }
 function paint(fresh) {
   const q = st.q; show('work'); FUN.cat($('cat'), !isFun() || st.ok == null ? '' : st.ok ? 'joy' : 'think');
-  head(st.mode === 'review' ? `考前複習　第 ${st.i + 1} 題，共 ${st.plan.length} 題` : `${les().title}　${st.lv === 'base' ? '基礎' : '進階'}`, q.p);
+  head(st.mode === 'review' ? `${st.cap ? '會考專區' : '考前複習'}　第 ${st.i + 1} 題，共 ${st.plan.length} 題` : `${les().title}　${LV[st.lv]}`, q.p);
   const shown = st.ok != null; board(shown ? q.b2 || q.b : q.b, shown ? q.cap2 || (q.b2 ? '動手拉一拉，對一次' : '正解') : q.cap || (q.b?.t === 'lab' ? '先動手拉拉看' : q.kind === 'num' ? '先在紙上算' : '先想一想，再選'), shown ? q.eq2 || q.show : q.eq || '');
   $('name').textContent = SK[q.sk].name;
   const T = st.mode === 'learn' ? track() : null;
   $('pos').textContent = st.posText;
-  $('steps').replaceChildren(...(T ? [...T.map((k, i) => { const e = el('span', i < st.pos ? 'd' : i === st.pos ? 'n' : '', SK[k].name); return e; }), el('span', st.pos >= T.length ? 'n' : '', '驗收')] : []));
+  $('steps').replaceChildren(...(T ? [...T.map((k, i) => { const e = el('span', i < st.pos ? 'd' : i === st.pos ? 'n' : '', SK[k].name); return e; }), ...(st.lv === 'cap' ? [] : [el('span', st.pos >= T.length ? 'n' : '', '驗收')])] : []));
   if (st.end) { const tick = () => { const s = Math.max(0, Math.round((st.end - Date.now()) / 1000)); $('left').textContent = s ? `剩 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '時間到，做完這題就好'; }; tick(); clock = setInterval(tick, 1000); }
   talk(fresh);
 }
@@ -277,22 +295,22 @@ function answer(v, text) {
   if (right) st.log.push(['say ok', word ? `${word}\n${q.ok}` : (q.kind !== 'opt' && !/^對/.test(q.ok) ? '對。' : '') + q.ok]);
   else st.log.push(['say no', v === null ? word || '沒關係，我們一起看。' : word ? word + (q.no[key(v)] ? '\n' + q.no[key(v)] : '') : q.no[key(v)] || '還不對。'], ['say', `答案是「${q.show}」。\n${q.ok.replace(/^對[，。]/, '')}`]);
   if (st.mode === 'review') { st.res.push([q.sk, right]); if (!right && st.res.filter(r => r[0] === q.sk && !r[1]).length < 3) { if (st.end && st.plan.length > st.i + 2) st.plan.pop(); st.plan.splice(Math.min(st.plan.length, st.i + 3), 0, q.sk); st.log.push(['say', '等一下會再出一題類似的。']); } st.i++; }
-  else if (right) { const s = st.stack.at(-1); if (st.kind === 'fix') s.need--; else if (st.kind === 'teach') st.taught = true; else if (st.kind === 'check') { st.pos++; st.taught = false; } else st.exam++; }
-  else { if (st.kind === 'fix') st.stack.at(-1).need = 2; else { if (st.kind === 'teach') st.taught = true; st.stack.push({ sk: q.sk, need: 1 }); }
+  else if (right) { const s = st.stack.at(-1); if (st.kind === 'fix') s.need--; else if (st.kind === 'teach') st.taught = true; else if (st.kind === 'check' || st.kind === 'cap') { st.pos++; st.taught = false; } else st.exam++; }
+  else { if (st.kind === 'fix') st.stack.at(-1).need = 2; else if (st.kind === 'cap') st.redo = st.pos; else { if (st.kind === 'teach') st.taught = true; st.stack.push({ sk: q.sk, need: 1 }); }
     const pre = SK[q.sk].pre; if (pre) st.stack.push({ sk: pre, need: 1, back: 1 }); }
   const i = st.i; if (st.mode === 'review') st.i--; paint(); if (st.mode === 'review') { st.i = i; talk(); }
 }
 function finish() {
   const E = $('end'); show('end'); E.replaceChildren();
   if (st.mode === 'review') {
-    const ok = st.res.filter(r => r[1]).length, bad = [...new Set(st.res.filter(r => !r[1]).map(r => r[0]))]; head('考前複習', '今天的複習完成了');
+    const ok = st.res.filter(r => r[1]).length, bad = [...new Set(st.res.filter(r => !r[1]).map(r => r[0]))]; const cap = st.cap; head(cap ? '會考專區' : '考前複習', cap ? '這一輪做完了' : '今天的複習完成了');
     E.append(el('p', 'big', `${st.res.length} 題，答對 ${ok} 題`)); if (isFun() && st.res.length) { E.append(el('p', '', FUN.reviewed(st.res.length, ok))); FUN.gift(E, '', false, false, D.fun, save); }
     E.append( el('p', '', bad.length ? '這些觀念還要再練：' : '這次沒有錯題。')); const u = el('ul'); bad.forEach(k => u.append(el('li', '', SK[k].name))); if (bad.length) E.append(u);
-    const r = el('div', 'two'); if (bad.length) btn(r, 'go', '再練剛才錯的', () => run(bad.flatMap(k => [k, k]))); btn(r, 'line', '回首頁', home); E.append(r);
+    const r = el('div', 'two'); if (bad.length) btn(r, 'go', '再練剛才錯的', () => run(bad.flatMap(k => [k, k]), 0, cap)); if (cap) btn(r, bad.length ? 'line' : 'go', '回會考專區', () => zone()); btn(r, 'line', '回首頁', home); E.append(r);
   } else {
-    const own = st.lv === 'base' && !D.done[st.les + 'base']; D.done[st.les + st.lv] = Date.now(); save(); const l = les(), nx = LESSONS[LESSONS.indexOf(l) + 1]; head(l.title, `${st.lv === 'base' ? '基礎' : '進階'}過關`);
+    const own = st.lv === 'base' && !D.done[st.les + 'base']; D.done[st.les + st.lv] = Date.now(); save(); const l = les(), nx = LESSONS[LESSONS.indexOf(l) + 1]; head(l.title, `${LV[st.lv]}過關`);
     E.append(el('p', 'big', '每一步都確認過了')); if (isFun()) { E.append(el('p', '', FUN.done(st))); FUN.gift(E, l.id, own, st.lv === 'base' && inCh(l.at).every(i => D.done[i + 'base']), D.fun, save); } E.append(el('p', '', '這一段學會了：')); const u = el('ul'); track().forEach(k => u.append(el('li', '', SK[k].name))); E.append(u); if (st.lv === 'base') E.append(answerKey(l.id));
-    const r = el('div', 'two'), id = st.les; if (st.lv === 'base') btn(r, 'go', '挑戰進階', () => start(id, 'adv')); if (nx) btn(r, st.lv === 'base' ? 'line' : 'go', '下一課：' + nx.title, () => enter(nx.id)); btn(r, 'line', '回首頁', home); E.append(r);
+    const r = el('div', 'two'), id = st.les; if (st.lv === 'base') btn(r, 'go', '挑戰進階', () => start(id, 'adv')); if (st.lv !== 'cap' && l.cap) btn(r, 'line', `會考挑戰 ${l.cap.length} 題`, () => start(id, 'cap')); if (st.lv === 'cap') btn(r, 'line', '看其他會考題', () => zone()); if (nx) btn(r, st.lv === 'base' ? 'line' : 'go', '下一課：' + nx.title, () => enter(nx.id)); btn(r, 'line', '回首頁', home); E.append(r);
   }
   st = { v: 'home' }; top();
 }
@@ -302,12 +320,12 @@ const inCh = c => LESSONS.filter(l => l.at === c).map(l => l.id);
 const F = { bk: bkOf(ch), les: inCh(ch), lv: 'mix', src: 'mix', by: 'time', n: 10, min: 15 };
 const cost = id => { const s = D.sk[id]; return 12 + (s?.n >= 3 ? Math.min(SK[id].sec * 2, Math.max(SK[id].sec / 2, s.sec / s.n)) : SK[id].sec); };
 function plan() {
-  let pool = LESSONS.filter(l => F.les.includes(l.id)).flatMap(l => [...(F.lv !== 'adv' ? l.base : []), ...(F.lv !== 'base' ? l.adv : [])]), note = '';
+  let pool = LESSONS.filter(l => F.les.includes(l.id)).flatMap(l => [...('base mix'.includes(F.lv) ? l.base : []), ...('adv mix'.includes(F.lv) ? l.adv : []), ...('cap mix'.includes(F.lv) ? l.cap || [] : [])]), note = '';
   if (F.src === 'miss') { const w = pool.filter(k => D.sk[k]?.miss > 0); if (w.length) pool = w; else note = '這個範圍目前沒有待補的錯題，先用混合題。'; }
-  if (!pool.length) return { list: [], note: '請至少選一課。' };
+  if (!pool.length) return { list: [], note: F.les.length ? '這個範圍還沒有會考題，請多選幾課。' : '請至少選一課。' };
   const cnt = {}, list = []; let sec = 0;
   while (list.length < 60) { let k;
-    if (F.src === 'rand') k = pick(pool); else { const w = i => (1 + 1.5 * (D.sk[i]?.miss || 0) + (D.sk[i]?.n ? 0 : .5)) / ((cnt[i] || 0) + 1), m = Math.max(...pool.map(w)); k = pick(pool.filter(i => w(i) > m - 1e-9)); }
+    if (F.src === 'rand') k = pick(pool); else { const w = i => (1 + 1.5 * (D.sk[i]?.miss || 0) + (D.sk[i]?.n ? 0 : .5) + capWt(i)) / ((cnt[i] || 0) + 1), m = Math.max(...pool.map(w)); k = pick(pool.filter(i => w(i) > m - 1e-9)); }
     if (F.by === 'n' ? list.length >= F.n : list.length && sec + cost(k) > F.min * 60) break;
     list.push(k); cnt[k] = (cnt[k] || 0) + 1; sec += cost(k); }
   const s = shuf(list); return { list: [...s.filter(k => !SK[k].adv), ...s.filter(k => SK[k].adv)], sec, note };
@@ -323,7 +341,7 @@ function review() {
     chips('f-chap', [['all', '整冊'], ...chapsOf(F.bk).map(n => [n, `第 ${n} 章`])], n => n === 'all' ? chapsOf(F.bk).every(n => full(inC(F.bk, n))) : some(inC(F.bk, n)), n => { const all = n === 'all' ? chapsOf(F.bk).flatMap(n => inC(F.bk, n)) : inC(F.bk, n); tog(all, n === 'all' ? full(all) : some(all)); });
     $('f-les').replaceChildren(...CH.filter(([c]) => bkOf(c) === F.bk && some(inC(F.bk, secOf(c)[0]))).map(([c]) => { const d = el('div', 'set'), all = inCh(c);
       chips(d, [[c, secOf(c) + ' 整節'], ...LESSONS.filter(l => l.at === c).map(l => [l.id, l.title])], v => v === c ? full(all) : F.les.includes(v), v => { const g = v === c ? all : [v]; tog(g, full(g)); }); return d; }));
-    chips('f-lv', [['base', '基礎'], ['adv', '進階'], ['mix', '都要']], v => F.lv === v, v => F.lv = v);
+    chips('f-lv', [['base', '基礎'], ['adv', '進階'], ['cap', '會考題'], ['mix', '都要']], v => F.lv === v, v => F.lv = v);
     chips('f-src', [['miss', '只練錯過的'], ['mix', '錯過的多一點'], ['rand', '隨機']], v => F.src === v, v => F.src = v);
     chips('f-by', [['time', '看我有多少時間'], ['n', '自己選題數']], v => F.by === v, v => F.by = v);
     chips('f-n', F.by === 'n' ? [5, 10, 15, 20].map(n => [n, n + ' 題']) : [5, 10, 15, 20, 30].map(n => [n, n + ' 分鐘']), v => (F.by === 'n' ? F.n : F.min) === v, v => F.by === 'n' ? F.n = v : F.min = v);
@@ -334,7 +352,7 @@ function review() {
   }; review.draw(); top();
 }
 $('p-go').onclick = () => run(cur.list, F.by === 'time' ? F.min : 0);
-function run(list, min) { st = { v: 'work', mode: 'review', plan: [...list], i: 0, res: [], seen: [], stack: [], end: min ? Date.now() + min * 6e4 : 0 }; next(); }
+function run(list, min, cap) { st = { v: 'work', mode: 'review', cap: !!cap, plan: [...list], i: 0, res: [], seen: [], stack: [], end: min ? Date.now() + min * 6e4 : 0 }; next(); }
 
 /* ---- 錯題紀錄 ---- */
 function book() {
@@ -355,13 +373,13 @@ function prog() {
   const kv = el('dl'); [['練習', `${days.length} 天`], ['題數', `${n} 題`], ['答對', n ? `${Math.round(sum('ok') / n * 100)}%` : '－'], ['時間', `約 ${Math.round(sum('sec') / 60)} 分鐘`]].forEach(([k, v]) => { const g = el('div'); g.append(el('dt', '', k), el('dd', '', v)); kv.append(g); }); P.append(kv);
   const sec = (t, items, none) => { const s = el('section'); s.append(el('h2', '', t)); if (items.length) { const u = el('ul'); items.forEach(x => u.append(el('li', '', x))); s.append(u); } else s.append(el('p', '', none)); return s; };
   const nm = l => `${BOOKS.find(b => b.id === l.bk).name} ${l.ch}　${l.title}`, inWk = t => t >= +a && t < +z;
-  const won = LESSONS.flatMap(l => [['base', '基礎'], ['adv', '進階']].filter(([v]) => inWk(D.done[l.id + v])).map(([, x]) => `${nm(l)}（${x}）`)), w = weak();
+  const won = LESSONS.flatMap(l => Object.entries(LV).filter(([v]) => inWk(D.done[l.id + v])).map(([, x]) => `${nm(l)}（${x}）`)), w = weak();
   const cols = el('div', 'cols'); cols.append(sec(wk ? '那週過關的課' : '這週過關的課', won, '還沒有過關的課。'), sec('目前還不穩的觀念', w.slice(0, 6).map(k => SK[k].name).concat(w.length > 6 ? [`還有 ${w.length - 6} 個`] : []), '目前沒有。')); P.append(cols);
   /* 完成度：總共、每一章、每一課。點一章可以看裡面的課 */
   const T = el('section'), bar = p => { const m = el('span', 'meter'), i = el('i'); i.style.width = p + '%'; m.append(i); m.setAttribute('aria-hidden', 'true'); return m; };
   BKS.forEach(b => { const L = LESSONS.filter(l => l.bk === b.id), all = el('div', 'total'); T.append(el('h2', '', `${b.name}理化完成度`)); all.append(el('b', 'big', avg(L) + '%'), bar(avg(L))); T.append(all, el('small', '', `過關 ${L.filter(l => passed(l)).length}／${L.length} 課。學會一個觀念就會往前，驗收過關是 100%。`));
     chapsOf(b.id).forEach(n => { const C = L.filter(l => l.ch[0] === n), d = el('details'), s = el('summary'); d.open = b.id === bkOf(ch) && n === secOf(ch)[0]; s.append(el('b', '', `${n} ${b.chaps[n]}`), bar(avg(C)), el('span', '', avg(C) + '%')); d.append(s);
-      C.forEach(l => { const r = el('div', 'row'), p = pct(l); r.append(el('span', '', `${l.ch} ${l.title}`), bar(p), el('span', p === 100 ? 'ok' : '', (p === 100 ? '✓ ' : '') + p + '%'), el('small', '', [`實驗任務 ${LABS[l.lab].todo.filter((_, i) => (D.lab?.[l.id] || 0) >> i & 1).length}／${LABS[l.lab].todo.length}`, passed(l, 'adv') ? '進階過關' : begun(l, 'adv') ? '進階練習中' : '進階還沒開始'].join('　'))); d.append(r); }); T.append(d); }); }); P.append(T); top();
+      C.forEach(l => { const r = el('div', 'row'), p = pct(l); r.append(el('span', '', `${l.ch} ${l.title}`), bar(p), el('span', p === 100 ? 'ok' : '', (p === 100 ? '✓ ' : '') + p + '%'), el('small', '', [`實驗任務 ${LABS[l.lab].todo.filter((_, i) => (D.lab?.[l.id] || 0) >> i & 1).length}／${LABS[l.lab].todo.length}`, passed(l, 'adv') ? '進階過關' : begun(l, 'adv') ? '進階練習中' : '進階還沒開始', ...(l.cap ? [`會考題答對 ${l.cap.filter(capOk).length}／${l.cap.length}`] : [])].join('　'))); d.append(r); }); T.append(d); }); }); P.append(T); top();
 }
 /* 底色：學生選過就記住，沒選過就跟著 App 或系統 */
 const root = document.documentElement, night = matchMedia('(prefers-color-scheme:dark)');
@@ -370,14 +388,14 @@ const label = () => $('mode').textContent = isDark() ? '換淺底' : '換深底'
 try { const m = localStorage.getItem(KEY + '-mode'); if (m === 'dark' || m === 'light') root.dataset.mode = m; } catch {}
 $('mode').onclick = () => { const m = isDark() ? 'light' : 'dark'; root.dataset.mode = m; label(); try { localStorage.setItem(KEY + '-mode', m); } catch {} };
 night.onchange = label; new MutationObserver(label).observe(root, { attributeFilter: ['data-theme'] }); label();
-$('back').onclick = () => st.v === 'hook' && st.hall ? hall(st.les) : home(); $('to-review').onclick = review; $('to-book').onclick = book; $('to-prog').onclick = () => { wk = 0; prog(); };
+$('back').onclick = () => st.v === 'hook' && st.hall ? hall(st.les) : st.cap ? zone() : home(); $('to-review').onclick = review; $('to-book').onclick = book; $('to-prog').onclick = () => { wk = 0; prog(); };
 
 /* 搜尋結果要打開的地方，由 search-board.js 使用。每一步都要答對、最後要驗收，所以從中間開始上也不會提早過關 */
 { const step = (id, lv, k) => { start(id, lv); const i = les()[lv].indexOf(k); if (i >= 0) { st.pos = i; st.taught = false; st.exam = 0; next(); } };
   const card = id => { const l = LESSONS.find(l => l.id === id); setCh(l.at); home(); const c = $('cards').children[LESSONS.filter(x => x.at === l.at).indexOf(l)]; c.scrollIntoView({ block: 'center' }); c.querySelector('.go').focus({ preventScroll: true }); };
   window.FIND = { card, step, lab, hook }; }
 
-const boot = d => { if (d?.v === 'work' && d.q) { st = d; paint(1); } else if (d?.v === 'hall') hall(); else if (d?.v === 'hook') hook(d.les, d.hall); else if (d?.v === 'lab') lab(d.les); else if (d?.v === 'review') review(); else if (d?.v === 'book') book(); else if (d?.v === 'prog') prog(); else home(); };
+const boot = d => { if (d?.v === 'work' && d.q) { st = d; paint(1); } else if (d?.v === 'hall') hall(); else if (d?.v === 'zone') zone(); else if (d?.v === 'hook') hook(d.les, d.hall); else if (d?.v === 'lab') lab(d.les); else if (d?.v === 'review') review(); else if (d?.v === 'book') book(); else if (d?.v === 'prog') prog(); else home(); };
 const h = window.claude?.hot; h?.snapshot?.(() => JSON.parse(JSON.stringify(st))); h?.ready ? h.ready(boot) : boot(h?.data);
 /* 網站版的存檔接口，由 google.js 使用。
    同一個觀念或同一天，取做得比較多的那一筆；一樣多時用固定規則選，兩台裝置才會得到相同結果 */
