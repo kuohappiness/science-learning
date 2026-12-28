@@ -97,15 +97,18 @@ function hook(id) {
   /* 拉桿：改狀態 s 的一個值，每動一下就重畫 */
   const slider = ([k, name, lo, hi, step, unit], upd) => { const g = el('div', 'ctl'), h = el('b', '', name), o = el('output'), w = el('div', 'drag'), a = el('input'); Object.assign(a, { type: 'range', min: lo, max: hi, step }); a.setAttribute('aria-label', name); h.append(o); g.append(h, w); act.append(g);
     const set = x => { s[k] = Math.min(hi, Math.max(lo, x)); a.value = s[k]; o.textContent = unit ? `${s[k]} ${unit}` : ''; a.setAttribute('aria-valuetext', `${s[k]}${unit}`); upd(); };
-    btn(w, '', '−', () => set(s[k] - step)).setAttribute('aria-label', name + '減少'); w.append(a); btn(w, '', '＋', () => set(s[k] + step)).setAttribute('aria-label', name + '增加'); a.oninput = () => set(+a.value); set(s[k]); a.focus({ preventScroll: true }); };
+    btn(w, '', '−', () => set(s[k] - step)).setAttribute('aria-label', name + '減少'); w.append(a); btn(w, '', '＋', () => set(s[k] + step)).setAttribute('aria-label', name + '增加'); a.oninput = () => set(+a.value); set(s[k]); if (act.querySelectorAll('input').length < 2) a.focus({ preventScroll: true }); };
+  const back = (...l) => { const b = el('div', 'two'); l.forEach(([x, f]) => btn(b, 'line', x, f)); act.append(b); };
   /* 1 下注 */
   put(say, H.q); draw(0); speak('q'); H.o.forEach((x, i) => btn(act, 'opt', x, () => { D.hook[id] = guess = i; save(); play(0); }));
   /* 2 動手：拉到看見結果，才出現下一步。最後一段才說猜得對不對 */
-  function play(i) { const g = H.go[i], last = i === H.go.length - 1; let seen = false; speak(''); Object.assign(s, g.set); put(say, g.do); act.replaceChildren(el('p', '', `你猜：${H.o[guess]}`)); go.className = 'line'; go.textContent = '跳過開場'; after = () => lab(id);
-    slider(g.c, () => { draw(1, i + 1); if (seen || !g.done(s)) return; seen = true; put(say, (last ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '') + g.r); act.append(el('p', 'why', g.ask || H.why)); main(last && !H.x ? '去實驗找原因' : g.next, last ? H.x ? () => explain(1) : () => lab(id) : () => play(i + 1)); speak(g.id || `r${i + 1}`); }); }
+  function play(i) { const g = H.go[i], last = i === H.go.length - 1; let seen = false; speak(''); Object.assign(s, H.s, g.set); put(say, g.do); act.replaceChildren(el('p', '', `你猜：${H.o[guess]}`)); go.className = 'line'; go.textContent = '跳過開場'; after = () => lab(id);
+    slider(g.c, () => { draw(1, i + 1); if (seen || !g.done(s)) return; seen = true; put(say, (last ? guess === H.a ? '你猜對了。' : '和你猜的不一樣。' : '') + g.r); act.append(el('p', 'why', g.ask || H.why)); main(last && !H.x ? '去實驗找原因' : g.next, last ? H.x ? () => explain(1) : () => lab(id) : () => play(i + 1)); speak(g.id || `r${i + 1}`); }); if (i) back(['上一步', () => play(i - 1)]); }
   /* 3 透視：同一個畫面，一次多畫一樣東西 */
   function explain(n) { const x = H.x[n - 1], end = n === H.x.length; Object.assign(s, H.xs); put(say, x.say); act.replaceChildren(el('p', '', `${H.xt}　第 ${n} 步，共 ${H.x.length} 步`)); x.c ? slider(x.c, () => draw(2, n)) : draw(2, n);
-    if (end) act.append(el('p', 'why', H.why)); if (n > 1) { const b = el('div', 'two'); btn(b, 'line', '上一步', () => explain(n - 1)); act.append(b); } main(end ? '去實驗找原因' : '下一步', () => end ? lab(id) : explain(n + 1)); speak(`x${n}`); }
+    if (end) act.append(el('p', 'why', H.why)); back(['上一步', () => n > 1 ? explain(n - 1) : play(H.go.length - 1)], ...(end ? [['自己再拉一次', free]] : [])); main(end ? '去實驗找原因' : '下一步', () => end ? lab(id) : explain(n + 1)); speak(`x${n}`); }
+  /* 看完透視，把拉桿都交給學生自己試 */
+  function free() { Object.assign(s, H.s); put(say, H.free || '換你自己拉，想試多少都可以。'); act.replaceChildren(); speak(''); H.go.forEach(g => slider(g.c, () => draw(1, H.go.length))); back(['上一步', () => explain(H.x.length)]); main('去實驗找原因', () => lab(id)); }
   top();
 }
 /* 過關時揭曉開場的謎底 */

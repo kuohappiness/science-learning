@@ -1,6 +1,7 @@
 /* 懸念開場，三段式：下注（先猜）→ 動手（拉出結果）→ 透視（在同一個畫面接到考卷上的圖）。流程在 app.js 的 hook()，新增一課只要在這裡加一筆。
    HOOKS[課的代號] = { t 標題, q 懸念和問題, o 選項, a 正解是第幾個, s 起始狀態, end 過關時謎底圖的狀態,
      go 動手，可以有好幾段：[{ do 指示, c 拉桿 [狀態代號, 名稱, 最小, 最大, 間隔, 單位], set 進這一段時改哪些狀態, done(s) 算看到結果, r 結果, ask 帶到下一段的問題, next 按鈕的字 }],
+     free 看完透視後，自己再拉一次時的說明（可以不寫，那時所有拉桿會一起出現），
      xt 透視的名稱, xs 透視時的狀態, x 透視的每一步：[{ say 說明, c 可以再給一支拉桿 }], why 留給實驗的懸念, key 過關後的謎底,
      draw(s, p, n) 畫圖：p 是 0 還沒猜、1 動手、2 透視，n 是第幾段或第幾步 }
    先寫好的幾課用簡寫：一支拉桿 c [名稱, 最小, 最大, 間隔, 起始, 單位]、todo、done(v)、r、xask、x 只有文字、draw(v, p)。檔案最後的 hookOf 會轉成上面的格式。
@@ -15,7 +16,7 @@ const R = (x, y, w, h, f, r = 0, s = 'none', sw = 2.5) => `<rect x="${x}" y="${y
 const svg = (b, alt, w = 480, h = 300) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${alt}"><defs><linearGradient id="hk-s" x2="0" y2="1"><stop stop-color="#bfe0ee"/><stop offset="1" stop-color="#f3f4df"/></linearGradient><linearGradient id="hk-w" x2="0" y2="1"><stop stop-color="#8fd0d3"/><stop offset="1" stop-color="#3f93a5"/></linearGradient></defs>${b}</svg>`;
 const SKY = 'url(#hk-s)', SEA = 'url(#hk-w)', WALL = '#f4ead8', WOOD = '#c79a66', rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 /* 站著的人，腳底在 (x, y)，原始高度 208 */
-const kid = (x, y, c = '#4f86b8', k = 1, f = 1, o = 1) => `<g transform="translate(${x},${y}) scale(${k * f},${k})" opacity="${o}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M-15 -104L-17 -6H-3L-1 -92L3 -6H17L15 -104Z" fill="#f0c49c"/><path d="M-19 -8H-1V0H-19ZM1 -8H22V0H1Z" fill="#fff"/><path d="M-19 -112L-20 -66H-2L0 -84L2 -66H20L19 -112Z" fill="#3e5b8c"/><path d="M-19 -160L-32 -118L-24 -114L-17 -136V-106H17V-136L24 -114L32 -118L19 -160Q0 -170 -19 -160Z" fill="${c}"/><rect x="-6" y="-172" width="12" height="12" fill="#f0c49c"/><circle cy="-188" r="19" fill="#f0c49c"/><path d="M-20 -186Q-22 -212 2 -210Q21 -208 19 -192Q8 -192 4 -201Q-4 -192 -12 -192L-13 -182Z" fill="#33291f"/><circle cx="9" cy="-186" r="2.2" fill="${K}" stroke="none"/><path d="M5 -177Q10 -174 14 -178" fill="none"/></g>`;
+const kid = (x, y, c = '#4f86b8', k = 1, f = 1, o = 1) => `<g transform="translate(${x},${y}) scale(${k * f},${k})" opacity="${o}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M-15 -104L-17 -6H-3L-1 -92L3 -6H17L15 -104Z" fill="#f0c49c"/><path d="M-19 -8H-1V0H-19ZM1 -8H22V0H1Z" fill="#fff"/><path d="M-15 -112L-18 -66H-2L0 -84L2 -66H18L15 -112Z" fill="#3e5b8c"/>${['', ' transform="scale(-1,1)"'].map(t => `<g fill="#f0c49c"${t}><path d="M22 -124L25 -94H33L32 -124Z"/><path d="M24 -96L20 -89Q20 -86 24 -88Q24 -79 30 -79Q36 -80 34 -96Z"/></g>`).join('')}<path d="M-19 -160L-32 -118L-24 -114L-18 -136V-104H18V-136L24 -114L32 -118L19 -160Q0 -170 -19 -160Z" fill="${c}"/><rect x="-6" y="-172" width="12" height="12" fill="#f0c49c"/><circle cy="-188" r="19" fill="#f0c49c"/><path d="M-20 -186Q-22 -212 2 -210Q21 -208 19 -192Q8 -192 4 -201Q-4 -192 -12 -192L-13 -182Z" fill="#33291f"/><circle cx="9" cy="-186" r="2.2" fill="${K}" stroke="none"/><path d="M5 -177Q10 -174 14 -178" fill="none"/></g>`;
 const cat = (x, y) => `<g transform="translate(${x - 28},${y - 48})">${P('M12 48Q8 22 28 22T46 48Z', '#dcb482')}${P('M12 8L13 -10L25 -2ZM44 8L43 -10L31 -2Z', '#cfa06a', 2)}<ellipse cx="28" cy="13" rx="18" ry="15" fill="#dcb482" stroke="${K}" stroke-width="2.5"/><ellipse cx="28" cy="19" rx="9" ry="6" fill="#fff3df"/>${C(21, 11, 2.4, K)}${C(35, 11, 2.4, K)}<path d="M26 16H30L28 18.5Z" fill="#c5604f"/></g>`;
 const flame = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k})"><path d="M0 0C-15 -9 -9 -25 0 -42C9 -25 15 -9 0 0Z" fill="#e8873a"/><path d="M0 -2C-7 -8 -4 -16 0 -24C4 -16 7 -8 0 -2Z" fill="#f7d774"/></g>`;
 
@@ -62,15 +63,15 @@ HOOKS.echo = { t: '數三秒才打雷，閃電離你多遠？', q: '閃電亮了
 /* 4-2 平面鏡：側面看，1 公分 = 1.4 單位。身高 160、眼睛高 143，鏡子上緣固定在 151.5（眼睛和頭頂的中間）。
    鏡子高 m、人離鏡子 d。照得到的最低處 = 2 ×（151.5 − m）− 143，算式裡沒有 d，所以後退沒有用。
    右邊的小窗畫的是鏡面上看到的樣子：鏡面剛好在眼睛和像的正中間，所以身體在鏡面上永遠是一半高 */
-{ const M = 315, G = 344, k = 1.4, TOP = 151.5, y = c => G - c * k, me = (x, f = 1, o = 1) => kid(x, G, '#4f86b8', 160 * k / 208, f, o), room = (w = 640) => R(0, 0, 640, 384, WALL) + R(0, G, w, 40, WOOD);
+{ const M = 318, G = 344, k = 1.4, TOP = 151.5, y = c => G - c * k, me = (x, f = 1, o = 1) => kid(x, G, '#4f86b8', 160 * k / 208, f, o), room = (w = 640) => R(0, 0, 640, 384, WALL) + R(0, G, w, 40, WOOD);
 const wall = (m, note) => P(`M${M} 34V${G}`, 'none', 5, '#8a93aa') + R(M - 8, y(TOP), 13, m * k, '#5fb0d6', 2, K) + (note ? P(`M${M - 20} ${y(TOP)}V${y(TOP - m)}M${M - 27} ${y(TOP)}H${M - 13}M${M - 27} ${y(TOP - m)}H${M - 13}`, 'none', 3) : '');
 const seen = m => { const x = 440, t = 62, q = 1.7, w = 124, hh = m * q, all = m >= 80; return R(362, 0, 278, 384, '#e3e7ef') + T(501, 38, '你在鏡子裡看到的', 23) + `<clipPath id="hk-c"><rect x="${x}" y="${t}" width="${w}" height="${hh}"/></clipPath><g clip-path="url(#hk-c)">${R(x, t, w, 270, '#f4ead8')}${R(x, t + 80 * q, w, 200, WOOD)}${kid(x + w / 2, t + 80 * q, '#4f86b8', 80 * q / 208, -1)}</g>` + R(x, t, w, hh, 'none', 3, '#5fb0d6', 7) + T(501, 366, all ? '頭和腳都看得到' : '腳不見了！', 26); };
 HOOKS.mirror = { t: '照全身，鏡子要多大？', q: '你身高 160 公分，想買一面掛在牆上的鏡子，剛好照出從頭頂到腳底的全身。鏡子最少要多高？', o: ['至少 160 公分，和人一樣高', '只要 80 公分，身高的一半', '小鏡子也可以，站遠一點就好'], a: 1,
   s: { m: 150, d: 100 }, end: { m: 80, d: 100 },
   go: [{ do: '先把鏡子慢慢縮短，看右邊的畫面，什麼時候會看不到腳。', c: ['m', '鏡子的高度', 50, 150, 10, '公分'], done: s => s.m <= 60, r: '縮到 80 公分，頭和腳竟然都還在。再縮短，腳就被切掉了。', ask: '鏡子太小，那往後退一點，腳會不會跑出來？', next: '往後退看看' },
-    { do: '鏡子停在 60 公分，腳被切掉了。慢慢往後退，看腳會不會跑出來。', set: { m: 60, d: 50 }, c: ['d', '你離鏡子', 50, 200, 10, '公分'], done: s => s.d >= 190, r: '退到最遠，看到的部分完全沒變，腳還是看不到。鏡子至少要 80 公分，剛好是身高的一半。', ask: '為什麼一半就夠，後退又沒有用？打開光路看看。', next: '打開光路' }],
-  xt: '光路透視', xs: { m: 80, d: 100 }, x: [{ say: '鏡子換回 80 公分。頭頂和腳底的光，都先打到鏡子，再反射進你的眼睛。' }, { say: '大腦以為光走直線，就往鏡子後面延長。頭和腳的虛像，在鏡子後面一樣遠的地方。' }, { say: '像有 160 公分高，鏡子剛好在眼睛和像的正中間，所以只要一半高。你退後，像也跟著退後，永遠是一半。', c: ['d', '你離鏡子', 50, 200, 10, '公分'] }],
-  why: '鏡子裡的你，到底離鏡子多遠？去實驗量量看。',
+    { do: '鏡子停在 60 公分，腳被切掉了。慢慢往後退，看腳會不會跑出來。', set: { m: 60, d: 50 }, c: ['d', '你離鏡子', 50, 190, 10, '公分'], done: s => s.d >= 190, r: '退到最遠，看到的部分完全沒變，腳還是看不到。鏡子至少要 80 公分，剛好是身高的一半。', ask: '為什麼一半就夠，後退又沒有用？打開光路看看。', next: '打開光路' }],
+  xt: '光路透視', xs: { m: 80, d: 100 }, x: [{ say: '鏡子換回 80 公分。頭頂和腳底的光，都先打到鏡子，再反射進你的眼睛。' }, { say: '大腦以為光走直線，就往鏡子後面延長。頭和腳的虛像，在鏡子後面一樣遠的地方。' }, { say: '像有 160 公分高，鏡子剛好在眼睛和像的正中間，所以只要一半高。你退後，像也跟著退後，永遠是一半。', c: ['d', '你離鏡子', 50, 190, 10, '公分'] }],
+  free: '兩支拉桿都給你。鏡子多高才看得到全身？改變距離有沒有差？', why: '鏡子裡的你，到底離鏡子多遠？去實驗量量看。',
   key: '鏡子裡的你和你，離鏡子一樣遠，所以鏡子剛好在眼睛和像的正中間，只要身高的一半。你退後，像也退後，這個一半不會變。鏡子掛的高度也要對，上緣要在眼睛和頭頂的中間。',
   draw: (s, p, n) => { const x = M - s.d * k, X = M + s.d * k, e = x + 9 * 160 / 208 * k, E = 2 * M - e, ey = y(143), hi = y(TOP), lo = y(71.5);
     if (!p) return svg(room() + R(M - 8, 60, 13, G - 90, '#5fb0d6', 2, K) + P(`M${M} 34V${G}`, 'none', 2, '#8a93aa') + me(150) + cat(60, G) + T(490, 170, '鏡子最少', 34) + T(490, 214, '要多高？', 34), '一個人站在牆上的鏡子前面', 640, 384);
@@ -78,7 +79,7 @@ HOOKS.mirror = { t: '照全身，鏡子要多大？', q: '你身高 160 公分�
     const ray = (a, b, c, d, q = .55) => { const L = Math.hypot(c - a, d - b), u = (c - a) / L, w = (d - b) / L, mx = a + (c - a) * q, my = b + (d - b) * q; return P(`M${a} ${b}L${c} ${d}`, 'none', 8, K) + P(`M${a} ${b}L${c} ${d}`, 'none', 4.5, '#ffd23f') + P(`M${mx - 9 * u - 8 * w} ${my - 9 * w + 8 * u}L${mx + 6 * u} ${my + 6 * w}L${mx - 9 * u + 8 * w} ${my - 9 * w - 8 * u}`, 'none', 4.5, '#ffd23f'); }, dash = yy => P(`M${M} ${yy === y(160) ? hi : lo}L${E} ${yy}`, 'none', 7, '#fff') + P(`M${M} ${yy === y(160) ? hi : lo}L${E} ${yy}`, 'none', 4, '#c0392b', 'stroke-dasharray="9 8"');
     let g = room() + R(M, 0, 325, G, '#dfe6ee'); if (n > 2) g += P(`M${e} ${ey}L${E} ${y(160)}V${G}Z`, '#9fd0e6', 0, 'none', 'opacity=".55"') + P(`M${e} ${ey}L${M} ${hi}V${lo}Z`, '#f3a65a', 0, 'none', 'opacity=".75"');
     g += me(x) + (n > 1 ? me(X, -1, .5) : '') + wall(80) + ray(e, y(160), M, hi) + ray(e, G, M, lo, .45) + ray(M, hi, e, ey, .4) + ray(M, lo, e, ey, .5); if (n > 1) g += dash(y(160)) + dash(G) + T(Math.min(X, 510), 375, '鏡子裡的你（虛像）', 26);
-    if (n > 2) { const bx = Math.min(E + 46, 628); g += P(`M${bx} ${y(160)}V${G}M${bx - 8} ${y(160)}H${bx + 8}M${bx - 8} ${G}H${bx + 8}`, 'none', 3) + T(Math.min(bx + 40, 634), 100, '像 160 公分', 26, 'end') + T(M + 8, 100, '鏡子 80 公分', 26, 'end'); } else g += T(M + 8, 100, '鏡子 80 公分', 26, 'end');
+    if (n > 2) { const bx = Math.min(E + 48, 631); g += P(`M${bx} ${y(160)}V${G}M${bx - 8} ${y(160)}H${bx + 8}M${bx - 8} ${G}H${bx + 8}`, 'none', 3) + T(Math.min(bx + 40, 634), 100, '像 160 公分', 26, 'end') + T(M + 8, 100, '鏡子 80 公分', 26, 'end'); } else g += T(M + 8, 100, '鏡子 80 公分', 26, 'end');
     return svg(g, '頭頂和腳底的光經過鏡子進到眼睛，虛線延長到鏡子後面的虛像', 640, 384); } }; }
 
 /* 4-3 折射：水底看起來的位置照折射定律算（n = 1.333，水深 80 公分，眼睛離水面 150 公分，1 公分 = 1.3 單位） */

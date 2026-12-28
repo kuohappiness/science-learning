@@ -13,7 +13,11 @@ const srv=http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(q.ur
     // 每支拉桿一格一格拉到底，看到結果才往下
     for(let i=0;i<H.go;i++){const [lo,hi,step,v]=await range.evaluate(e=>[+e.min,+e.max,+e.step,+e.value]),to=v===hi?lo:hi,k=Math.round(Math.abs(to-v)/step);if(await go.count())bad('還沒動手就看到結果');
       for(let j=1;j<=k;j++){await range.fill(String(+(v+(to-v)*j/k).toFixed(4)));if(j===Math.round(k/2))await shot()}if(!await go.count())bad(`第 ${i+1} 段拉到底沒有結果`);await shot();await go.click()}
-    for(let i=0;i<H.x;i++){if(await range.count()){await range.fill(await range.getAttribute('max'))}await shot();await go.click()}
+    for(let i=0;i<H.x;i++){if(await range.count()){await range.fill(await range.getAttribute('max'))}await shot();
+      // 回上一步再回來；最後一步還能自己再拉一次
+      if(i===0){await p.getByRole('button',{name:'上一步'}).click();if(!await range.count())bad('回不到動手那一段');await range.fill(await range.getAttribute('max'));if(!await go.count())await range.fill(await range.getAttribute('min'));await go.click();mp.splice(-2)}
+      if(i===H.x-1){await p.getByRole('button',{name:'自己再拉一次'}).click();if(await range.count()!==H.go)bad('自己拉的時候，拉桿數量不對');for(const e of await range.all())await e.fill(await e.getAttribute('min'));await shot()}
+      await go.click()}
     if(await p.isHidden('#lab'))bad('沒有進到實驗');if(mp.join()!==H.lines.join())bad(`旁白順序 ${mp} 應為 ${H.lines}`);
     await p.getByRole('button',{name:'開始上課'}).click();await shot();
     for(let i=0;i<40&&await p.isHidden('#end');i++){const q=await p.evaluate(()=>{const s=snap();return{k:s.q.kind,a:s.q.a}});if(q.k==='num'){await p.fill('#ans1',String(q.a));await p.click('#ask form .go')}else await p.locator('#ask .opt').nth(q.a).click();if(!i)await shot();await p.locator('#ask .go').first().click()}
