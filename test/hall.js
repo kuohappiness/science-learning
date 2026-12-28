@@ -7,7 +7,7 @@ const srv=http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(q.ur
     const p=await(await b.newContext(o)).newPage();p.setDefaultTimeout(5000);p.on('pageerror',e=>bad(e.message));await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto(`http://localhost:${srv.address().port}/`);
     const shot=async n=>{if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))bad(n+' 畫面太寬');if(shots)await p.screenshot({path:`${shots}/${name}-${n}.png`,fullPage:true})};
     const btn=x=>p.locator('#hook').getByRole('button',{name:x,exact:true}),title=()=>p.locator('#prob').innerText();
-    const H=await p.evaluate(()=>LESSONS.filter(l=>HOOKS[l.id]).map(l=>({id:l.id,t:HOOKS[l.id].t})));
+    const H=await p.evaluate(()=>[...LESSONS,...PLAN.filter(p=>!LESSONS.some(l=>l.id===p.id))].filter(l=>HOOKS[l.id]).map(l=>({id:l.id,t:HOOKS[l.id].t})));
     await shot('首頁');await p.click('#door');await shot('謎題館');const cards=p.locator('.hc');if(await cards.count()!==H.length)bad('謎題數量不對');
     if(await p.evaluate(()=>{const i=[...document.querySelectorAll('[id]')].map(e=>e.id);return i.filter((x,n)=>i.indexOf(x)!==n).join()}).then(x=>x&&bad('有重複的代號 '+x)))0;
     // 走到最後一步
