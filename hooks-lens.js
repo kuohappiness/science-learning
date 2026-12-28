@@ -2,15 +2,13 @@
    和原稿不同的地方：凹透鏡要讓光散開（原稿畫成靠攏）；光到視網膜就停，後面用虛線；遠視改成看近處的書；
    物體很靠近焦點時，虛像也會跑到畫面外；另加停電夜的故事、遮下半部、自己移動紙屏找清楚的像 */
 {
-const { K, P, C, R, N, L, svg, desk, arms, cat, n1, INK, DARK, HOT, ICE } = DRAW, GOLD = '#ffd23f', GREEN = '#2f7f64', RUST = '#a8543a', SUN = '#e8a818', TEAL = '#1f9d92', CORAL = '#d95f43', SKY = '#0ea5e9', w = {};
+const { K, P, C, R, N, L, svg, desk, arms, cat, n1, poly, spark, pill, bar, INK, DARK, HOT, ICE } = DRAW, GOLD = '#ffd23f', GREEN = '#2f7f64', RUST = '#a8543a', SUN = '#e8a818', TEAL = '#1f9d92', CORAL = '#d95f43', SKY = '#0ea5e9', w = {};
 const LX = 320, AY = 196, CM = 8.5, F = 10, HH = 100, OBJ = 40, END = 632;
-const pill = (x, y, W, t, f = DARK, c = '#fff', z = 20) => R(x - W / 2, y - 17, W, 34, f, 9) + N(x, y + 7, t, z, 'middle', c), bar = (t, c = GOLD, z = 22) => R(8, 346, 624, 46, DARK, 10) + N(320, 377, t, z, 'middle', c);
 const glass = (x, y, h, k = 1) => P(`M${x} ${y - h}Q${x + 24 * k} ${y} ${x} ${y + h}Q${x - 24 * k} ${y} ${x} ${y - h}Z`, '#bfe6fa', 2.6, '#0284c7', 'fill-opacity=".8"'), hollow = (x, y, h) => P(`M${x - 13} ${y - h}Q${x + 5} ${y} ${x - 13} ${y + h}H${x + 13}Q${x - 5} ${y} ${x + 13} ${y - h}Z`, '#bfe6fa', 2.6, '#0284c7', 'fill-opacity=".8"');
 /* 蠟燭：腳在 (x, y)，h 是正的往上、負的倒立。虛像用虛線 */
 const candle = (x, y, h, o = 1, dash) => { const d = h < 0 ? 1 : -1, a = Math.abs(h), b = a * .64, W = Math.max(5, Math.min(26, a * .26)), z = dash ? 'stroke-dasharray="5 3"' : ''; return `<g opacity="${o}">` + P(`M${n1(x - W / 2)} ${n1(y)}V${n1(y + d * b)}H${n1(x + W / 2)}V${n1(y)}Z`, dash ? '#fde3cf' : '#fff7ed', 1.8, '#9a3412', z) + P(`M${n1(x)} ${n1(y + d * b)}C${n1(x - W * .95)} ${n1(y + d * (b + a * .12))} ${n1(x - W * .3)} ${n1(y + d * (b + a * .26))} ${n1(x)} ${n1(y + d * a)}C${n1(x + W * .3)} ${n1(y + d * (b + a * .26))} ${n1(x + W * .95)} ${n1(y + d * (b + a * .12))} ${n1(x)} ${n1(y + d * b)}Z`, '#fbbf24', 1.6, '#d9601a', z) + '</g>'; };
 /* 光線細細的，光點沿著線跑。u 是 0 到 1，走完全程的比例 */
-const poly = (pts, c, x = '', W = 2.2) => P('M' + pts.map(p => p.map(n1).join(' ')).join('L'), 'none', W, c, x), ray = (pts, c, x) => poly(pts, c, x) + spark(pts, c, w.time * .32 % 1) + spark(pts, c, (w.time * .32 + .5) % 1);
-const spark = (pts, c, u) => { const d = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])); let r = u * d.reduce((a, b) => a + b, 0), i = 0; while (i < d.length - 1 && r > d[i]) r -= d[i++]; const k = d[i] ? r / d[i] : 0, x = n1(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k), y = n1(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k); return `<circle cx="${x}" cy="${y}" r="7.5" fill="${c}" opacity=".3"/>` + C(x, y, 3.8, '#fff', c, 2); };
+const ray = (pts, c, x) => poly(pts, c, x) + spark(pts, c, w.time * .32 % 1) + spark(pts, c, (w.time * .32 + .5) % 1);
 const blur = v => v > .2 ? `<filter id="hk-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${n1(v)}"/></filter>` : '', soft = (b, v) => v > .2 ? blur(v) + `<g filter="url(#hk-blur)">${b}</g>` : b;
 
 /* 成像：do 物距、di 像距（負的是虛像，在蠟燭這一邊）、m 放大率（負的是倒立），單位公分 */

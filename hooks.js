@@ -473,7 +473,11 @@ HOOKS.atom = { t: '鉛能不能變成金？', q: '釣魚用的鉛塊很便宜，
     return svg(`<g class="live" data-p="${p}">${live(s, p)}</g>`, p === 3 ? '質子、中子、電子的比較' : s.page === 'A' ? `質子 ${s.p} 顆，是${name(s)}` : `質子 ${s.lp} 顆，是${el(s.lp)[1]}`, 640, 400); },
   tick: (pic, s, t) => { const dt = t - w.last, g = pic.querySelector('.live'); w.last = t; if (dt > 0) step(s, dt); g.innerHTML = live(s, +g.dataset.p); } }; }
 /* 重點頁的小圖（points.js）用同一套畫法 */
-var DRAW = { K, P, C, R, N, L, svg, rnd, kid, desk, arms, cat, flame, op, n1, INK, DARK, HOT, ICE };
+/* 光路：poly 畫折線，spark 是線上跑的光點（u 是走了全程的幾分之幾）。pill 是有底色的字，bar 是圖最下面的說明條 */
+const poly = (pts, c, x = '', W = 2.2) => P('M' + pts.map(p => p.map(n1).join(' ')).join('L'), 'none', W, c, x);
+const spark = (pts, c, u) => { const d = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])); let r = u * d.reduce((a, b) => a + b, 0), i = 0; while (i < d.length - 1 && r > d[i]) r -= d[i++]; const k = d[i] ? r / d[i] : 0, x = n1(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k), y = n1(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k); return `<circle cx="${x}" cy="${y}" r="7.5" fill="${c}" opacity=".3"/>` + C(x, y, 3.8, '#fff', c, 2); };
+const pill = (x, y, W, t, f = DARK, c = '#fff', z = 20) => R(n1(x - W / 2), n1(y - 17), W, 34, f, 9) + N(n1(x), n1(y + 7), t, z, 'middle', c), bar = (t, c = '#ffd23f', z = 22) => R(8, 346, 624, 46, DARK, 10) + N(320, 377, t, z, 'middle', c);
+var DRAW = { K, P, C, R, N, L, svg, rnd, kid, desk, arms, cat, flame, op, n1, poly, spark, pill, bar, INK, DARK, HOT, ICE };
 }
 const hookOf = id => { const H = HOOKS[id]; if (!H || H.go || H.lab) return H; const [name, lo, hi, step, v, unit] = H.c;
   return { ...H, s: { v }, end: { v: hi }, go: [{ id: 'r', do: H.todo, c: ['v', name, lo, hi, step, unit], done: s => H.done(s.v), r: H.r }], draw: (s, p) => H.draw(s.v, p) }; };
