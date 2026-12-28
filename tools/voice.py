@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""開場旁白：照 hooks.js 和 tips.js（按鈕）的文字產生 audio/h-課-句.mp3，只重錄改過的句子。
+"""開場旁白：照 hooks.js、hooks-*.js 和 tips.js（按鈕）的文字產生 audio/h-課-句.mp3，只重錄改過的句子。
 用法：python3 tools/voice.py <原始檔資料夾>（需要 pip install edge-tts 和 node）
 唸錯的破音字加進 SAY，換成同音字來錄，畫面上的字不變。
 每一句實際唸的文字記在 tools/voice.json，用來判斷有沒有改過。"""
@@ -11,7 +11,7 @@ import edge_tts
 SAY = {'℃': '度', '乾': '甘', '量得到': '良得到', '量量看': '良良看', '調調看': '條條看', '開始數': '開始鼠', '多重？': '多眾？', '碳-14': '碳十四', '碳-12': '碳十二', 'H甲＝H乙': 'H 甲等於 H 乙', '×': '乘以', '＝': '等於', '＋': '加'}  # 畫面上的字: 錄音時唸的字
 src, memo = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(__file__).with_name('voice.json')
 js = "const s=process.argv.slice(1).map(f=>require('fs').readFileSync(f,'utf8')).join(';');console.log(JSON.stringify(new Function(s+';return Object.fromEntries(Object.keys(HOOKS).flatMap(h=>Object.entries(hookLines(h)).map(([k,t])=>[`h-${h}-${k}`,t])))')()))"
-now = json.loads(subprocess.check_output(['node', '-e', js, str(src/'tips.js'), str(src/'hooks.js')]))
+now = json.loads(subprocess.check_output(['node', '-e', js, str(src/'tips.js'), str(src/'hooks.js'), *map(str, sorted(src.glob('hooks-*.js')))]))
 for a, b in SAY.items(): now = {k: t.replace(a, b) for k, t in now.items()}
 old = json.loads(memo.read_text()) if memo.exists() else {}
 todo = {k: t for k, t in now.items() if old.get(k) != t or not (src/'audio'/f'{k}.mp3').exists()}

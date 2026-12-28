@@ -473,7 +473,7 @@ HOOKS.atom = { t: '鉛能不能變成金？', q: '釣魚用的鉛塊很便宜，
     return svg(`<g class="live" data-p="${p}">${live(s, p)}</g>`, p === 3 ? '質子、中子、電子的比較' : s.page === 'A' ? `質子 ${s.p} 顆，是${name(s)}` : `質子 ${s.lp} 顆，是${el(s.lp)[1]}`, 640, 400); },
   tick: (pic, s, t) => { const dt = t - w.last, g = pic.querySelector('.live'); w.last = t; if (dt > 0) step(s, dt); g.innerHTML = live(s, +g.dataset.p); } }; }
 /* 重點頁的小圖（points.js）用同一套畫法 */
-var DRAW = { K, P, C, R, N, L, kid, cat, flame, op, n1, INK, DARK, HOT, ICE };
+var DRAW = { K, P, C, R, N, L, svg, rnd, kid, desk, arms, cat, flame, op, n1, INK, DARK, HOT, ICE };
 }
 const hookOf = id => { const H = HOOKS[id]; if (!H || H.go || H.lab) return H; const [name, lo, hi, step, v, unit] = H.c;
   return { ...H, s: { v }, end: { v: hi }, go: [{ id: 'r', do: H.todo, c: ['v', name, lo, hi, step, unit], done: s => H.done(s.v), r: H.r }], draw: (s, p) => H.draw(s.v, p) }; };
