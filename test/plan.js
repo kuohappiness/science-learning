@@ -6,9 +6,9 @@ const srv=http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(q.ur
   for(const [n,o] of [['電腦',{viewport:{width:1200,height:900}}],['手機',{viewport:{width:390,height:844}}]]){const c=await b.newContext(o);await c.route(/fonts\.g/,r=>r.abort());const p=await c.newPage();p.on('pageerror',e=>errs.push(n+' '+e));await p.goto(U);await p.waitForSelector('#cards article');
     const shot=f=>shots?p.screenshot({path:`${shots}/${n}-${f}.png`,fullPage:true}):0;
     const {plan,ids,dup}=await p.evaluate(()=>({plan:PLAN.filter(x=>!LESSONS.some(l=>l.id===x.id)),ids:PLAN.length,dup:PLAN.length-new Set(PLAN.map(x=>x.id)).size}));assert.equal(dup,0);
-    assert.equal(await p.locator('#books .chip').count(),2);await p.locator('#books .chip').nth(1).click();await shot('二下');let seen=0;
-    for(let i=0;i<await p.locator('#chaps .chip').count();i++){await p.locator('#chaps .chip').nth(i).click();for(let j=0;j<await p.locator('#tabs .chip').count();j++){await p.locator('#tabs .chip').nth(j).click();seen+=await p.locator('#cards .soon').count();assert.equal(await p.locator('#chaps .mk,#tabs .mk').count(),0);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'超出畫面')}}
-    assert.equal(seen,plan.length);await shot('二下最後一節');
+    const names=await p.locator('#books .chip').allInnerTexts();assert.deepEqual(names.map(x=>x.slice(0,2)),['二上','二下','三上']);let seen=0;
+    for(const k of [1,2]){await p.locator('#books .chip').nth(k).click();await shot(names[k]);for(let i=0;i<await p.locator('#chaps .chip').count();i++){await p.locator('#chaps .chip').nth(i).click();for(let j=0;j<await p.locator('#tabs .chip').count();j++){await p.locator('#tabs .chip').nth(j).click();seen+=await p.locator('#cards .soon').count();assert.equal(await p.locator('#chaps .mk,#tabs .mk').count(),0);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'超出畫面')}}await shot(names[k]+'最後一節')}
+    assert.equal(seen,plan.length);
     await p.reload();await p.waitForSelector('#cards .soon');await p.click('#to-review');assert(await p.locator('#p-go').isEnabled());assert((await p.innerText('#review')).includes('二下'));await p.click('#back');
     await p.click('#to-prog');assert((await p.innerText('#prog')).includes('二下理化完成度'));await p.click('#back');
     await p.locator('#books .chip').first().click();await p.locator('#cards .go').first().click();console.log('ok',n,ids,'課');}
