@@ -13,7 +13,7 @@ const BOOKS = [{ id: '2a', name: '二上', chaps: { 1: '基本測量', 2: '物�
   ['1-1', '質量守恆'], ['1-2', '化學反應的微觀世界'], ['2-1', '氧化反應'], ['2-2', '氧化與還原反應'], ['3-1', '認識電解質'], ['3-2', '常見的酸、鹼性物質'], ['3-3', '水溶液的酸鹼性'], ['3-4', '酸鹼中和'],
   ['4-1', '反應速率'], ['4-2', '可逆反應與平衡'], ['5-1', '認識有機化合物'], ['5-2', '常見的有機化合物'], ['5-3', '肥皂與清潔劑'], ['5-4', '生活中的有機聚合物'],
   ['6-1', '力與平衡'], ['6-2', '摩擦力'], ['6-3', '壓力'], ['6-4', '浮力']] },
-  /* 三上先放第 1 章；節名照公開的課程計畫，等拿到課本再核對 */
+  /* 三上先放第 1 章；節名和順序已對過康軒 115 學年課本 */
   { id: '3a', name: '三上', chaps: { 1: '直線運動' }, secs: [
   ['1-1', '時間的測量'], ['1-2', '位移與路徑長'], ['1-3', '速率與速度'], ['1-4', '加速度與等加速度運動']] }];
 const bkOf = c => c.split('/')[0], secOf = c => c.split('/')[1];
@@ -33,6 +33,6 @@ const C = (hint, ...groups) => { const mk = (g, i, w) => opt(`下面哪一個${g
   const gen = () => { const g = R(0, groups.length - 1); return mk(g, R(0, groups[g][1].length - 1), shuf(oth(g)).slice(0, 3)); }; gen.first = () => mk(0, 0, oth(0).slice(0, 3)); return gen; };
 /* def：代號、名稱、前一步、秒數、是不是進階、出題器、教練的開場、教學題的白板（q 可以指定教學題） */
 const def = (id, name, pre, sec, adv, gen, say, T = {}) => { SK[id] = { id, name, pre, sec, adv, gen }; const { q, ...o } = T; TEACH[id] = { ...(q || (gen.first || gen)()), say, ...o }; };
-/* ch 寫 '3-1' 是二上，寫 '2b/1-1' 是二下 */
+/* ch 寫 '3-1' 是二上，寫 '2b/1-1' 是二下，寫 '3a/1-1' 是三上 */
 const lesson = (c, id, title, note, lab, base, adv) => { const at = c.includes('/') ? c : '2a/' + c; LESSONS.push({ bk: bkOf(at), ch: secOf(at), at, id, title, note, lab, base, adv }); };
 const make = (id, seen = []) => { let q, n = 0; do { q = SK[id].gen(); q.u = q.p + '|' + q.show; } while (seen.includes(q.u) && ++n < 20); return { ...q, sk: id }; };
